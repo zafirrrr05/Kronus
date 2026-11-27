@@ -47,7 +47,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P4.gate
 
 ## P5: Live defense engine
-- [ ] P5.1 `scenario.py`: Step, constants, file order
+- [x] P5.1 `scenario.py`: Step, constants, file order
 - [ ] P5.2 scenario chapters, clock gaps and fallback
 - [ ] P5.3 `live.py`: construction, steps and totals
 - [ ] P5.4 start(): logbook with row capture
