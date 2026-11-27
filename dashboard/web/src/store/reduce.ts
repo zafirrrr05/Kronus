@@ -1,0 +1,61 @@
+/* The pure reducer from stream messages to what the screens show.
+   Never mutates its input; a message already applied returns the same object. */
+import type { Lane, StreamMessage } from "../contract";
+import { BINS, type BenchLane, type Outcome, type RunViewState } from "./types";
+
+const emptyLane = (): BenchLane => ({
+  revealed: 0,
+  total: 0,
+  tally: null,
+  hist: { attack: new Array<number>(BINS).fill(0), benign: new Array<number>(BINS).fill(0) },
+  done: null,
+});
+
+const noOutcomes = (): Record<Outcome, number> => ({ block: 0, throttled: 0, review: 0, logged: 0, exempt: 0 });
+
+export function initialState(): RunViewState {
+  return {
+    runId: null,
+    lastSeq: 0,
+    started: null,
+    runState: null,
+    speed: 0,
+    chapters: [],
+    chapter: null,
+    tick: null,
+    flows: [],
+    flowCount: 0,
+    windows: [],
+    outcomes: noOutcomes(),
+    decoys: [],
+    corrections: [],
+    drift: null,
+    bench: { bouncer: emptyLane(), detective: emptyLane() } as Record<Lane, BenchLane>,
+    finished: null,
+    error: null,
+  };
+}
+
+export function reduce(state: RunViewState, message: StreamMessage): RunViewState {
+  let base = state;
+  if (message.type === "run_started" && message.run_id !== state.runId) {
+    base = { ...initialState(), runId: message.run_id };
+  } else if (message.run_id !== state.runId) {
+    return state; // another run's message, or nothing has started yet
+  } else if (message.seq <= state.lastSeq) {
+    return state; // already applied
+  }
+  const next = apply(base, message);
+  return { ...next, lastSeq: message.seq };
+}
+
+function apply(state: RunViewState, message: StreamMessage): RunViewState {
+  switch (message.type) {
+    case "run_started":
+      return { ...state, started: message.data };
+    case "run_state":
+      return { ...state, runState: message.data.state, speed: message.data.speed };
+    default:
+      return state;
+  }
+}
