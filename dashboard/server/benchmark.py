@@ -14,6 +14,7 @@ import numpy as np
 from dashboard.server import contract as C
 from dashboard.server.datasets import DatasetError, LoadedDataset
 from dashboard.server.introspect import detective_explain
+from dashboard.server.metrics import make_tally
 from dashboard.server.paths import REPO_ROOT
 from dashboard.server.profiles import LoadedProfile
 from libs.constants import Label
@@ -21,6 +22,8 @@ from services.bouncer.train import build_feature_matrix
 from services.detective.train import build_labeled_snapshots
 
 LANES = ("bouncer", "detective")
+NOT_APPLICABLE_NOTE = ("Committed results exist only for NSL-KDD KDDTest+ with the NSL-KDD "
+                       "profile, so there is nothing to compare this run with.")
 SNAPSHOT_LIMIT = 20_000  # the same limit services/detective/train.py evaluates with
 
 
@@ -92,3 +95,37 @@ class BenchmarkRun:
                 predicted=int(verdict.label != Label.BENIGN),
                 id=snapshot.window_id))
         return items
+
+    def tally(self, lane: str) -> C.Tally:
+        items = self.items(lane)
+        tp = sum(1 for i in items if i.truth == 1 and i.predicted == 1)
+        fp = sum(1 for i in items if i.truth == 0 and i.predicted == 1)
+        fn = sum(1 for i in items if i.truth == 1 and i.predicted == 0)
+        tn = sum(1 for i in items if i.truth == 0 and i.predicted == 0)
+        return make_tally(tp=tp, fp=fp, tn=tn, fn=fn)
+
+    def done(self, lane: str) -> C.BenchDone:
+        tally = self.tally(lane)
+        headline = _binary_headline(tally) if lane == "bouncer" else _macro_headline(tally)
+        return C.BenchDone(lane=lane, tally=tally, headline=headline, committed=None,
+                           parity="not_applicable", parity_note=NOT_APPLICABLE_NOTE)
+
+
+def _binary_headline(t: C.Tally) -> dict[str, float]:
+    """services/bouncer/train.py: binary precision, recall and F1 of the flood class."""
+    values = {"precision": t.precision, "recall": t.recall, "f1": t.f1, "accuracy": t.accuracy}
+    return {k: round(v, 4) for k, v in values.items() if v is not None}
+
+
+def _macro_headline(t: C.Tally) -> dict[str, float]:
+    """services/detective/train.py: precision, recall and F1 averaged over the benign and
+    port-scan classes (sklearn average="macro", zero_division=0), and plain accuracy."""
+    attack = make_tally(tp=t.tp, fp=t.fp, tn=t.tn, fn=t.fn)
+    benign = make_tally(tp=t.tn, fp=t.fn, tn=t.tp, fn=t.fp)
+    headline = {}
+    for key in ("precision", "recall", "f1"):
+        per_class = [getattr(attack, key) or 0.0, getattr(benign, key) or 0.0]
+        headline[key] = round(sum(per_class) / 2, 4)
+    if t.accuracy is not None:
+        headline["accuracy"] = round(t.accuracy, 4)
+    return headline
