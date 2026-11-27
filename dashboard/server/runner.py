@@ -176,6 +176,9 @@ class Run:
                 if now - last_tick >= TICK_INTERVAL:
                     self.emit("tick", session.tick())
                     last_tick = now
+            # A step rarely suspends (OPA runs as a blocking subprocess), so when the stream is
+            # behind schedule yield here; otherwise HTTP commands would wait for the whole run.
+            await asyncio.sleep(0)
 
     async def _step_event(self, session: LiveSession) -> str | None:
         """Steps until one event was replayed (chapter markers are passed in the same turn)."""
