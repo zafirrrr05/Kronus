@@ -1,4 +1,6 @@
 import { EmptyState } from "../components/EmptyState";
+import { ChapterStrip } from "../live/ChapterStrip";
+import { StageView } from "../live/StageView";
 import { useApp } from "../store/app";
 
 export function Live() {
@@ -10,5 +12,22 @@ export function Live() {
       </section>
     );
   }
-  return <section className="screen on" id="live" />;
+  return (
+    <section className="screen on" id="live">
+      <ChapterStrip />
+      <div className="middle">
+        <div className="stagewrap">
+          <StageView />
+          <div className="chain" />
+        </div>
+        <aside className="inspector" data-testid="inspector" />
+      </div>
+      <div className="bottom">
+        <section className="panel" />
+        <section className="panel" />
+        <section className="panel" />
+        <section className="panel" />
+      </div>
+    </section>
+  );
 }

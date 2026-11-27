@@ -240,3 +240,8 @@ button.choice[aria-checked="true"] { background: var(--raised); }
 .runstate[data-state="paused"] { color: var(--ink); border-color: var(--review); }
 .runstate[data-state="error"] { color: var(--ink); border-color: var(--block); }
 .caveatline { font-size: var(--t-1); color: var(--ink-2); max-width: 110ch; margin-top: 2px; }
+.rowcount { position: absolute; transform: translateY(-50%); font-weight: 760; color: var(--ink); line-height: 1; pointer-events: none; }
+.progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s3); align-items: center; margin-top: 4px; font-size: var(--t-1); color: var(--ink-2); }
+.progress .bar { height: 4px; background: var(--raised); border-radius: 2px; overflow: hidden; }
+.progress .bar i { display: block; height: 100%; background: var(--ink-2); }
+.progress b { color: var(--ink); }
