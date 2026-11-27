@@ -235,3 +235,7 @@ button.choice { background: none; color: inherit; text-align: left; width: 100%;
 button.choice[aria-checked="true"] { background: var(--raised); }
 .reason { font-size: var(--t-1); color: var(--ink-2); }
 
+.runstate { align-self: center; font-size: var(--t-1); color: var(--ink-2); border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; white-space: nowrap; }
+.runstate[data-state="running"] { color: var(--ink); border-color: var(--good); }
+.runstate[data-state="paused"] { color: var(--ink); border-color: var(--review); }
+.runstate[data-state="error"] { color: var(--ink); border-color: var(--block); }

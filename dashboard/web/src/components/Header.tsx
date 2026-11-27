@@ -1,4 +1,5 @@
 import { useApp, type Screen } from "../store/app";
+import { RunControls } from "./RunControls";
 
 const NAV: { screen: Screen; label: string }[] = [
   { screen: "setup", label: "Set up" },
@@ -37,6 +38,7 @@ export function Header() {
           <span className="muted">No run yet</span>
         )}
       </div>
+      <RunControls />
     </header>
   );
 }
