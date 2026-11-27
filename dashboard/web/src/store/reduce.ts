@@ -1,7 +1,8 @@
 /* The pure reducer from stream messages to what the screens show.
    Never mutates its input; a message already applied returns the same object. */
 import type { Lane, StreamMessage } from "../contract";
-import { BINS, type BenchLane, type Outcome, type RunViewState } from "./types";
+import { outcomeOf } from "../lib/outcome";
+import { BINS, FLOW_LIMIT, type BenchLane, type Outcome, type RunViewState } from "./types";
 
 const emptyLane = (): BenchLane => ({
   revealed: 0,
@@ -55,7 +56,30 @@ function apply(state: RunViewState, message: StreamMessage): RunViewState {
       return { ...state, started: message.data };
     case "run_state":
       return { ...state, runState: message.data.state, speed: message.data.speed };
+    case "chapter":
+      return { ...state, chapters: [...state.chapters, message.data], chapter: message.data };
+    case "tick": {
+      const tick = message.data;
+      const flows = tick.flows.length ? [...state.flows, ...tick.flows].slice(-FLOW_LIMIT) : state.flows;
+      return {
+        ...state,
+        tick: { ...tick, flows: [] },
+        flows,
+        flowCount: state.flowCount + tick.flows.length,
+        outcomes: outcomesOf(tick.actions),
+      };
+    }
     default:
       return state;
   }
+}
+
+/** Outcome counts from the policy's cumulative "action:reason" counts. */
+export function outcomesOf(actions: Record<string, number>): Record<Outcome, number> {
+  const counts = noOutcomes();
+  for (const [key, n] of Object.entries(actions)) {
+    const [action = "", reason] = key.split(":");
+    counts[outcomeOf(action, reason)] += n;
+  }
+  return counts;
 }

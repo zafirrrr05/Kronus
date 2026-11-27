@@ -90,7 +90,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P7.2 `lib/format.ts`: pct, clock, num, f3 and plain-word label maps
 - [x] P7.3 `lib/outcome.ts`
 - [x] P7.4 reducer: initial state, identity, sequence rules (the test file can now import)
-- [ ] P7.5 reducer: chapters, ticks, flows, outcomes
+- [x] P7.5 reducer: chapters, ticks, flows, outcomes
 - [ ] P7.6 reducer: windows, decoys, corrections, drift, errors
 - [ ] P7.7 reducer: benchmark lanes and histograms
 - [ ] P7.8 `api/client.ts`: typed fetch with server error text
