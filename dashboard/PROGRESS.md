@@ -206,4 +206,4 @@ Tick a box in the same commit that finishes the step.
 - [x] P15.7 audit for hand-typed numbers, dead code and unused files
 - [x] P15.8 run both screenshot modes and review all images
 - [ ] P15.9 full gate twice in a row
-- [ ] P15.gate
+- [x] P15.gate
