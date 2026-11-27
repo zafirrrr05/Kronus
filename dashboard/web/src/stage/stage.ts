@@ -5,7 +5,7 @@ import type { Decoy, FlowMark, GraphWindow } from "../contract";
 import { outcomeOf } from "../lib/outcome";
 import { tokens } from "../lib/theme";
 import type { Outcome } from "../store/types";
-import { clamp01, ease, fyOf, geo, jitter, lerp, rowOf, ROWS, T_END, T_GATE, T_RULER, TOKEN_ARRIVE, WINDOW_SLOTS, yFrac, yOf, type Geo } from "./geometry";
+import { clamp01, ease, fyOf, geo, jitter, lerp, rowOf, ROWS, T_END, T_GATE, T_RULER, TOKEN_ARRIVE, WIN_LIFE, WINDOW_SLOTS, yFrac, yOf, type Geo } from "./geometry";
 
 const THEME = ["ink", "ink-2", "ink-3", "line", "line-strong", "surface", "raised", "fast", "graph", "decoy",
   "block", "throttle", "review", "logged", "exempt", "font", "mono"] as const;
@@ -285,6 +285,41 @@ export class Stage {
     }
   }
 
+  /** A verdict token travels from its lane to the gate, then settles in its outcome row. */
+  private drawToken(G: Geo, age: number, x: number, y: number, out: Outcome, color: string, diamond: boolean): void {
+    if (age < 0) return;
+    const g = this.g;
+    const yo = fyOf(G, rowOf(out).at);
+    let px: number;
+    let py: number;
+    if (age < 1.1) {
+      px = lerp(x, G.xG, ease(age / 1.1));
+      py = y;
+    } else {
+      const u = ease(clamp01((age - 1.1) / 0.8));
+      px = lerp(G.xG, G.xO + 8, u);
+      py = lerp(y, yo, u);
+    }
+    const col = age < 1.1 ? color : this.colorOf(out);
+    const r = diamond ? 12 : 10;
+    g.save();
+    g.translate(px, py);
+    if (diamond) g.rotate(Math.PI / 4);
+    g.shadowColor = col;
+    g.shadowBlur = 18;
+    g.fillStyle = col;
+    g.fillRect(-r, -r, 2 * r, 2 * r);
+    g.restore();
+  }
+
+  private drawWindowTokens(G: Geo, now: number): void {
+    let keep = 0;
+    for (const q of this.windows) if (now - q.born < WIN_LIFE) this.windows[keep++] = q;
+    this.windows.length = keep;
+    const b = G.box;
+    for (const q of this.windows) this.drawToken(G, now - q.born, b.x + b.w, b.y + b.h / 2, q.out, this.c.graph, false);
+  }
+
   // --- frame ---------------------------------------------------------------------------
 
   draw(now: number): void {
@@ -297,6 +332,7 @@ export class Stage {
     this.drawGate(G, fs);
     this.drawFlows(G, now);
     this.drawWindowBox(G, fs, now);
+    this.drawWindowTokens(G, now);
     void now;
   }
 
