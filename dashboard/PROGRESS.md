@@ -83,7 +83,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P6.13 evidence endpoint, static app, build notice, shutdown
 - [x] P6.14 source honesty check and full backend run
 - [x] P6.15 Start the server and drive one benchmark and one live run with curl; note timings in NOTES.md
-- [ ] P6.gate
+- [x] P6.gate
 
 ## P7: Front end foundations: types, state, connection
 - [ ] P7.1 `npm ci`; confirm the starter builds (typecheck reports the missing modules named by the activated tests until this phase is done: expected)
