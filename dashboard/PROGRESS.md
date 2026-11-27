@@ -110,7 +110,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P8.8 Setup: machine checks
 - [x] P8.9 Setup: caveats and start button with disabled reasons
 - [x] P8.10 Browser tests and visual check
-- [ ] P8.gate
+- [x] P8.gate
 
 ## P9: Benchmark screen
 - [ ] P9.1 `bench/hist.ts` ported with a typed theme
