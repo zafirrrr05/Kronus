@@ -5,7 +5,7 @@ import type { Decoy, FlowMark, GraphWindow } from "../contract";
 import { outcomeOf } from "../lib/outcome";
 import { tokens } from "../lib/theme";
 import type { Outcome } from "../store/types";
-import { geo, T_END, TOKEN_ARRIVE, type Geo } from "./geometry";
+import { geo, T_END, TOKEN_ARRIVE, yOf, type Geo } from "./geometry";
 
 const THEME = ["ink", "ink-2", "ink-3", "line", "line-strong", "surface", "raised", "fast", "graph", "decoy",
   "block", "throttle", "review", "logged", "exempt", "font", "mono"] as const;
@@ -153,11 +153,34 @@ export class Stage {
     return { block: this.c.block, throttled: this.c.throttle, review: this.c.review, logged: this.c.logged, exempt: this.c.exempt }[out];
   }
 
+  /** Fast lane: ruler, threshold bands and tick labels. */
+  private drawFastLane(G: Geo, fs: number): void {
+    const g = this.g;
+    const c = this.c;
+    this.text("Fast lane", G.x0, 22, { size: fs + 4, weight: 700, color: c.fast });
+    this.text("XGBoost scores every flow. Height is its flood probability.", G.x0, 22 + fs + 5, { size: fs - 1 });
+    g.globalAlpha = 0.07;
+    g.fillStyle = c.block;
+    g.fillRect(G.xR, yOf(G, 1), G.xG - G.xR, yOf(G, 0.85) - yOf(G, 1));
+    g.fillStyle = c.review;
+    g.fillRect(G.xR, yOf(G, 0.85), G.xG - G.xR, yOf(G, 0.5) - yOf(G, 0.85));
+    g.globalAlpha = 1;
+    for (const t of [0.85, 0.5]) this.line(G.xR, yOf(G, t), G.xG, yOf(G, t), c["ink-3"], 1, [5, 5]);
+    this.line(G.xR, G.top, G.xR, G.bottom, c.fast, 3);
+    for (const t of [0, 0.5, 0.85, 1]) {
+      this.line(G.xR - 5, yOf(G, t), G.xR + 5, yOf(G, t), c.fast, 2);
+      this.text(t.toFixed(2), G.xR + 9, yOf(G, t) + (t === 1 ? 4 : -5), { size: fs - 2, color: c.ink });
+    }
+  }
+
   // --- frame ---------------------------------------------------------------------------
 
   draw(now: number): void {
     this.g.clearRect(0, 0, this.W, this.H);
     if (!this.W || !this.H) return;
+    const G = this.geo();
+    const fs = this.fontSize();
+    this.drawFastLane(G, fs);
     void now;
   }
 
