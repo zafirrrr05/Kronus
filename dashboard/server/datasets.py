@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import csv
 import math
+import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -177,6 +179,64 @@ def load_kronus_csv(path: Path, max_rows: int | None = None) -> list[NSLKDDRow]:
             except (ValueError, TypeError) as exc:
                 raise DatasetError(f"Line {reader.line_num}: {exc}") from None
     return rows
+
+
+def _label_index(header_line: str, label_column: str) -> int | None:
+    names = _columns(header_line)
+    return names.index(label_column) if label_column in names else None
+
+
+def _row_label(line: str, index: int) -> str:
+    fields = next(csv.reader([line]), [])
+    return fields[index].strip() if index < len(fields) else ""
+
+
+def label_quotas(counts: dict[str, int], max_rows: int) -> dict[str, int]:
+    """How many rows to keep per label: the rarest labels first, each getting an equal share
+    of what is left, so no label disappears from a sample."""
+    quotas: dict[str, int] = {}
+    remaining, left = max_rows, len(counts)
+    for label, count in sorted(counts.items(), key=lambda item: (item[1], item[0])):
+        quota = min(count, max(1, remaining // left))
+        quotas[label] = quota
+        remaining -= quota
+        left -= 1
+    return quotas
+
+
+def sample_by_label(path: Path, label_column: str, max_rows: int) -> Path | None:
+    """Writes a temporary copy of a large labelled CSV holding at most about `max_rows` data
+    rows. Every label keeps its first rows in file order. Returns None when no sample is
+    needed (small file or no label column); the caller deletes the returned file."""
+    with _open_text(path) as f:
+        header = f.readline()
+        index = _label_index(header.strip("\r\n"), label_column)
+        if index is None:
+            return None
+        counts: dict[str, int] = {}
+        total = 0
+        for line in f:
+            if not line.strip():
+                continue
+            label = _row_label(line, index)
+            counts[label] = counts.get(label, 0) + 1
+            total += 1
+    if total <= max_rows:
+        return None
+    quotas = label_quotas(counts, max_rows)
+    kept: dict[str, int] = {}
+    handle, name = tempfile.mkstemp(suffix=Path(path).suffix or ".csv", prefix="kronus-sample-")
+    with _open_text(path) as source, os.fdopen(handle, "w", encoding="utf-8",
+                                               newline="") as out:
+        out.write(source.readline())
+        for line in source:
+            if not line.strip():
+                continue
+            label = _row_label(line, index)
+            if kept.get(label, 0) < quotas[label]:
+                kept[label] = kept.get(label, 0) + 1
+                out.write(line)
+    return Path(name)
 
 
 def load_dataset(path: Path, dataset_id: str, name: str,
