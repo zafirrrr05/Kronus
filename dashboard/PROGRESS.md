@@ -68,8 +68,8 @@ Tick a box in the same commit that finishes the step.
 - [x] P5.gate
 
 ## P6: Evidence, run engine and HTTP API
-- [ ] P6.1 `evidence.py`: rows from the committed files
-- [ ] P6.2 evidence: lane statuses, hosts and notes
+- [x] P6.1 `evidence.py`: rows from the committed files
+- [x] P6.2 evidence: lane statuses, hosts and notes
 - [ ] P6.3 `runner.py`: Run, envelope buffer, states, thread and loop
 - [ ] P6.4 benchmark loop with speed and stepping
 - [ ] P6.5 live loop: pacing, ticks, pause, step, idle clock, stop
