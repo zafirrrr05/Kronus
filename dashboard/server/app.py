@@ -27,7 +27,7 @@ from dashboard.server.profiles import (
     load_profile,
     run_caveats,
 )
-from dashboard.server.runner import DEFAULT_SPEED, SPEED_RANGE, Run
+from dashboard.server.runner import DEFAULT_SPEED, SPEED_RANGE, InvalidCommand, Run, RunConflict
 
 log = logging.getLogger("dashboard.app")
 
@@ -51,6 +51,20 @@ def safe_filename(raw: str) -> str:
     if Path(name).suffix.lower() not in DATASET_SUFFIXES:
         name += ".csv"
     return name
+
+
+def answer(action):
+    """Runs a command and turns the run engine's errors into HTTP status codes."""
+    try:
+        return action()
+    except RunConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except InvalidCommand as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(404, f"Not found: {exc.args[0] if exc.args else exc}") from exc
+    except TimeoutError as exc:
+        raise HTTPException(504, "The run did not answer in time. See the server log.") from exc
 
 
 def slug(name: str) -> str:
@@ -250,5 +264,24 @@ def create_app(repo_root: Path | None = None, data_dir: Path | None = None) -> F
         return StreamingResponse(messages(), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-cache",
                                           "X-Accel-Buffering": "no"})
+
+    @app.post("/api/runs/{run_id}/control")
+    def control(run_id: str, command: C.Control) -> dict:
+        run = state.run(run_id)
+        run_state, speed = answer(lambda: run.control(command.action, command.value))
+        return {"state": run_state, "speed": speed}
+
+    @app.get("/api/runs/{run_id}/report", response_model=C.RunReport)
+    def report(run_id: str) -> C.RunReport:
+        run = state.run(run_id)
+        return answer(run.get_report)
+
+    @app.get("/api/runs/{run_id}/verdicts/{verdict_id}", response_model=C.VerdictDetail)
+    def verdict(run_id: str, verdict_id: str) -> C.VerdictDetail:
+        run = state.run(run_id)
+
+        async def detail(session):
+            return session.verdict_detail(verdict_id)
+        return answer(lambda: run.call(detail))
 
     return app

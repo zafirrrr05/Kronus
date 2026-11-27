@@ -78,7 +78,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P6.8 uploads: sanitised names, limits, errors
 - [x] P6.9 create run and its errors; stop the previous run
 - [x] P6.10 events page and SSE stream
-- [ ] P6.11 control, report, verdicts
+- [x] P6.11 control, report, verdicts
 - [ ] P6.12 decoy, correction, honeypot, verify, tamper
 - [ ] P6.13 evidence endpoint, static app, build notice, shutdown
 - [ ] P6.14 source honesty check and full backend run
