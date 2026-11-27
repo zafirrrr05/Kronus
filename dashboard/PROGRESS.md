@@ -121,7 +121,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P9.6 parity panel for all three values and pending
 - [x] P9.7 lanes that cannot run; caveats; header controls for benchmark speed
 - [x] P9.8 Browser test and visual check
-- [ ] P9.gate
+- [x] P9.gate
 
 ## P10: The stage
 - [ ] P10.1 `stage/geometry.ts`: timings, yFrac, rows, outcomeOf re-export
