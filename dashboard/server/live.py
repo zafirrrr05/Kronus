@@ -11,6 +11,7 @@ import time
 from collections import Counter, deque
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
@@ -156,6 +157,7 @@ class LiveSession:
         self._event_walls: deque[float] = deque()
         self._members: dict[str, tuple[str, str]] = {}   # event id -> (category, chapter id)
         self._wall_end: float | None = None      # set when the stream ends; freezes wall_ms
+        self.finished = False
         self.windows = 0
         self.windows_mixed = 0
         self.detective_tally = RunningTally()
@@ -366,3 +368,38 @@ class LiveSession:
         """Like tick_snapshot, and the flows it reports are not reported again."""
         flows, self._flows = self._flows, []
         return self.tick_snapshot(flows)
+
+    @property
+    def stream_done(self) -> bool:
+        return self._position >= len(self.steps)
+
+    async def finish(self) -> None:
+        """Ends the stream once: closes the last graph window (judged, but never sent to the
+        policy, exactly as the pipeline's flush does), writes the explanations, and reports."""
+        if self.finished:
+            return
+        self.finished = True
+        self._position = len(self.steps)
+        self._wall_end = time.monotonic()
+        if self.processed:
+            verdict = self.sys.flush_graph_window(self.clock)
+            if verdict is not None:
+                nodes = verdict.evidence.node_ids
+                snapshot, members = self.graph.last
+                target = nodes[0] if nodes else members[-1].source_ip
+                self._window(verdict, None, target)
+        await self.sys.drain_explanation_jobs()
+        self.emit("tick", self.tick())
+        self.emit("drift", self.drift())
+        self.emit("run_finished", C.RunFinished(state="idle", summary={
+            "processed": self.processed, "windows": self.windows,
+            "actions": dict(self.actions)}))
+
+    def advance_clock(self, seconds: float) -> None:
+        """Moves the replay clock on after the stream ended, so block timers keep counting."""
+        if not self.stream_done:
+            raise RuntimeError("The replay clock only advances after the stream has ended.")
+        self.clock += timedelta(seconds=seconds)
+
+    def drift(self) -> C.Drift:
+        raise NotImplementedError
