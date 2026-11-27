@@ -12,6 +12,7 @@ import asyncio
 import logging
 import math
 import threading
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from dashboard.server import contract as C
@@ -30,6 +31,13 @@ MAX_CATCH_UP = 0.5            # the pacing never bursts more than this to catch 
 IDLE_CLOCK_SECONDS = 1.0      # after the stream ends, the replay clock moves once a second
 BENCH_INTERVAL = 0.1          # seconds between benchmark reveal ticks
 BENCH_FULL_SECONDS = 20.0     # at speed 1.0 everything is revealed in about this long
+SPEED_RANGE = {"live": (1.0, 200.0), "benchmark": (0.1, 20.0)}
+DEFAULT_SPEED = {"live": 20.0, "benchmark": 1.0}
+COMMAND_TIMEOUT = 60.0
+
+
+class InvalidCommand(ValueError):
+    """The command is malformed for this run (HTTP 422)."""
 
 
 class RunConflict(Exception):
@@ -291,3 +299,106 @@ class Run:
 
     def join(self, timeout: float | None = None) -> None:
         self._thread.join(timeout)
+
+    # --- commands from HTTP handlers (called from other threads) ----------------------
+
+    def submit(self, factory: Callable[[], Awaitable], timeout: float = COMMAND_TIMEOUT):
+        """Runs a coroutine on the run loop and waits for its result."""
+        if self.loop.is_closed() or not self._thread.is_alive():
+            raise RunConflict("This run has ended.")
+        future = asyncio.run_coroutine_threadsafe(factory(), self.loop)
+        return future.result(timeout)
+
+    def call(self, action: Callable[[LiveSession], Awaitable], *, live_only: bool = True):
+        """Runs `action(session)` between two steps, holding the step lock. A command that
+        arrives before the session has started waits for it briefly."""
+        if live_only and self.mode != "live":
+            raise RunConflict("That needs a live run; this is a benchmark.")
+        if self.ended:
+            raise RunConflict(f"This run has {self.state}.")
+
+        async def run():
+            await asyncio.wait_for(self._started.wait(), START_WAIT_SECONDS)
+            async with self.lock:
+                if self.ended or self.session is None:
+                    raise RunConflict(f"This run has {self.state}.")
+                return await action(self.session)
+
+        return self.submit(run)
+
+    def control(self, action: str, value: float | None = None) -> tuple[str, float]:
+        if self.ended:
+            raise RunConflict(f"This run has {self.state}.")
+        if action == "speed":
+            low, high = SPEED_RANGE[self.mode]
+            if value is None or not (low <= value <= high):
+                raise InvalidCommand(f"Speed must be between {low:g} and {high:g}.")
+        return self.submit(lambda: self._control(action, value))
+
+    async def _control(self, action: str, value: float | None) -> tuple[str, float]:
+        await asyncio.wait_for(self._started.wait(), START_WAIT_SECONDS)
+        async with self.lock:
+            if self.ended:
+                raise RunConflict(f"This run has {self.state}.")
+            if action == "stop":
+                self._stop_requested = True
+            elif action == "speed":
+                self.speed = float(value)
+                self.set_state(self.state)
+            elif self.state == "idle":
+                raise RunConflict("The stream has finished; only stop and the live actions "
+                                  "still apply.")
+            elif action == "pause":
+                if self.state == "running":
+                    self._pause_tick()
+                    self.set_state("paused")
+            elif action == "resume":
+                if self.state == "paused":
+                    self.set_state("running")
+            elif action == "step":
+                if self.state != "paused":
+                    raise RunConflict("Step works only while paused.")
+                await self._step_once()
+            else:
+                raise InvalidCommand(f"Unknown action {action!r}.")
+            return self.state, self.speed
+
+    def _pause_tick(self) -> None:
+        """When pausing, send any flows not yet reported so the shown position is exact."""
+        if isinstance(self.session, LiveSession) and self.session._flows:
+            self.emit("tick", self.session.tick())
+
+    async def _step_once(self) -> None:
+        if isinstance(self.session, LiveSession):
+            if await self._step_event(self.session) is not None:
+                self.emit("tick", self.session.tick())
+        else:
+            for lane in self._bench_lanes:
+                self._reveal(lane, self._bench_revealed[lane] + 1)
+
+    def get_report(self) -> C.RunReport:
+        """The run's report: cached once the run ended, else computed from its current state."""
+        if self.report is not None and (self.ended or self.mode == "benchmark"):
+            return self.report
+        if self.mode == "benchmark":
+            async def bench():
+                await asyncio.wait_for(self._started.wait(), START_WAIT_SECONDS)
+                return self._bench_report(self.state)
+            return self.submit(bench)
+
+        async def live():
+            await asyncio.wait_for(self._started.wait(), START_WAIT_SECONDS)
+            async with self.lock:
+                if self.report is not None and self.ended:
+                    return self.report
+                return await self._live_report(self.state)
+        return self.submit(live)
+
+    def stop(self, timeout: float = 15.0) -> None:
+        """Stops the run (if it has not ended) and waits for its thread."""
+        if not self.ended and self._thread.is_alive():
+            try:
+                self.control("stop")
+            except (RunConflict, TimeoutError):
+                pass
+        self.join(timeout)
