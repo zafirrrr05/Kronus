@@ -11,11 +11,15 @@ from pathlib import Path
 
 from dashboard.server import contract as C
 from dashboard.server.datasets import DatasetError, LoadedDataset
+from dashboard.server.introspect import detective_explain
 from dashboard.server.paths import REPO_ROOT
 from dashboard.server.profiles import LoadedProfile
+from libs.constants import Label
 from services.bouncer.train import build_feature_matrix
+from services.detective.train import build_labeled_snapshots
 
 LANES = ("bouncer", "detective")
+SNAPSHOT_LIMIT = 20_000  # the same limit services/detective/train.py evaluates with
 
 
 class BenchmarkRun:
@@ -58,7 +62,7 @@ class BenchmarkRun:
             raise ValueError(self.lane_problem(lane))
         if lane == "bouncer":
             return self._bouncer_items()
-        raise ValueError(f"Unknown lane {lane!r}")
+        return self._detective_items()
 
     def _bouncer_items(self) -> list[C.BenchItem]:
         """Every row, featurised by the repo's own replay; id = the row's position in X."""
@@ -66,3 +70,19 @@ class BenchmarkRun:
         probs = self.profile.bouncer.predict_proba(X)
         return [C.BenchItem(truth=int(truth), score=float(p), predicted=int(p >= 0.5), id=str(i))
                 for i, (truth, p) in enumerate(zip(y, probs, strict=True))]
+
+    def _detective_items(self) -> list[C.BenchItem]:
+        """Every labelled window the repo's evaluation builds. Attack = port scan; predicted =
+        the pipeline's verdict is not benign (so "uncertain" counts as flagged, as in
+        services/detective/train.py); score = 1 - p(benign) from the same forward pass."""
+        items = []
+        model = self.profile.detective
+        for snapshot, label in build_labeled_snapshots(self.rows, limit=SNAPSHOT_LIMIT):
+            verdict = model.predict_verdict(snapshot, window_id=snapshot.window_id)
+            probs = detective_explain(model, snapshot, verdict)["probs"]
+            items.append(C.BenchItem(
+                truth=int(label == Label.PORT_SCAN),
+                score=1.0 - probs.get(Label.BENIGN.value, 1.0),
+                predicted=int(verdict.label != Label.BENIGN),
+                id=snapshot.window_id))
+        return items
