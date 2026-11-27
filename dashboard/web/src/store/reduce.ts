@@ -89,6 +89,23 @@ function apply(state: RunViewState, message: StreamMessage): RunViewState {
       return { ...state, finished: message.data };
     case "run_error":
       return { ...state, error: message.data };
+    case "bench_tick": {
+      const tick = message.data;
+      const lane = state.bench[tick.lane];
+      const attack = [...lane.hist.attack];
+      const benign = [...lane.hist.benign];
+      for (const item of tick.items) {
+        const bin = Math.min(BINS - 1, Math.floor(item.score * BINS));
+        if (item.truth === 1) attack[bin] = (attack[bin] ?? 0) + 1;
+        else benign[bin] = (benign[bin] ?? 0) + 1;
+      }
+      const next: BenchLane = { ...lane, revealed: tick.revealed, total: tick.total, tally: tick.tally, hist: { attack, benign } };
+      return { ...state, bench: { ...state.bench, [tick.lane]: next } };
+    }
+    case "bench_done": {
+      const done = message.data;
+      return { ...state, bench: { ...state.bench, [done.lane]: { ...state.bench[done.lane], done } } };
+    }
     default:
       return state;
   }

@@ -92,7 +92,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P7.4 reducer: initial state, identity, sequence rules (the test file can now import)
 - [x] P7.5 reducer: chapters, ticks, flows, outcomes
 - [x] P7.6 reducer: windows, decoys, corrections, drift, errors
-- [ ] P7.7 reducer: benchmark lanes and histograms
+- [x] P7.7 reducer: benchmark lanes and histograms
 - [ ] P7.8 `api/client.ts`: typed fetch with server error text
 - [ ] P7.9 `api/stream.ts`: connect, batch per frame, close on terminal states
 - [ ] P7.10 stream reconnect and banner state, with a unit test using a fake EventSource
