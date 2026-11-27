@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Header } from "./components/Header";
+import { Toast } from "./components/Toast";
 import { Benchmark } from "./screens/Benchmark";
 import { Evidence } from "./screens/Evidence";
 import { Live } from "./screens/Live";
@@ -20,6 +21,7 @@ export function App() {
         {screen === "live" && <Live />}
         {screen === "evidence" && <Evidence />}
       </main>
+      <Toast />
     </div>
   );
 }

@@ -162,7 +162,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P11.gate
 
 ## P12: Actions: release, verify, tamper, honeypot, keyboard
-- [ ] P12.1 Toast component (single element, polite live region)
+- [x] P12.1 Toast component (single element, polite live region)
 - [ ] P12.2 Release button and released state
 - [ ] P12.3 Verify chain
 - [ ] P12.4 Tamper with a copy and broken block highlight
