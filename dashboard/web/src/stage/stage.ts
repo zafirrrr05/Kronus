@@ -1,0 +1,167 @@
+/* The stage canvas (port of design/src/stage.js). Driven by real messages; time is the
+   argument of draw(now) in seconds, so it can be tested. No randomness: jitter comes from
+   the flow index. Outcome counts are DOM elements over the canvas, not drawn here. */
+import type { Decoy, FlowMark, GraphWindow } from "../contract";
+import { outcomeOf } from "../lib/outcome";
+import { tokens } from "../lib/theme";
+import type { Outcome } from "../store/types";
+import { geo, T_END, TOKEN_ARRIVE, type Geo } from "./geometry";
+
+const THEME = ["ink", "ink-2", "ink-3", "line", "line-strong", "surface", "raised", "fast", "graph", "decoy",
+  "block", "throttle", "review", "logged", "exempt", "font", "mono"] as const;
+type Theme = Record<(typeof THEME)[number], string>;
+
+export const MAX_PARTICLES = 400;
+const RECENT = 240;
+
+interface Particle {
+  born: number;
+  i: number;
+  p: number;
+  out: Outcome;
+  attack: boolean;
+}
+
+interface Token {
+  born: number;
+  out: Outcome;
+}
+
+interface LastWindow {
+  label: string;
+  confidence: number;
+}
+
+export type InFlight = Record<Outcome, number>;
+
+export class Stage {
+  private readonly g: CanvasRenderingContext2D;
+  W = 0;
+  H = 0;
+  c: Theme;
+  reduceMotion = false;
+  flows: Particle[] = [];
+  windows: Token[] = [];
+  decoys: Token[] = [];
+  /** Newest fast-lane probabilities, for the score distribution beside the ruler. */
+  recent: number[] = [];
+  /** Flows not yet part of a closed graph window (flowCount minus the windows' flows). */
+  pending = 0;
+  lastWindow: LastWindow | null = null;
+  flashAt = -9;
+
+  constructor(canvas: HTMLCanvasElement) {
+    const g = canvas.getContext("2d");
+    if (!g) throw new Error("Canvas 2D is not available in this browser.");
+    this.g = g;
+    this.c = tokens(THEME);
+  }
+
+  readTheme(): void {
+    this.c = tokens(THEME);
+  }
+
+  /** CSS size of the canvas; the caller has already set the backing store and transform. */
+  resize(width: number, height: number): void {
+    this.W = width;
+    this.H = height;
+  }
+
+  reset(): void {
+    this.flows = [];
+    this.windows = [];
+    this.decoys = [];
+    this.recent = [];
+    this.pending = 0;
+    this.lastWindow = null;
+    this.flashAt = -9;
+  }
+
+  addFlow(f: FlowMark, born: number): void {
+    if (this.flows.length >= MAX_PARTICLES) this.flows.shift();
+    this.flows.push({ born, i: f.i, p: f.p_flood, out: outcomeOf(f.action, f.reason), attack: f.category !== "normal" });
+  }
+
+  setRecent(probabilities: number[]): void {
+    this.recent = probabilities.length > RECENT ? probabilities.slice(-RECENT) : probabilities;
+  }
+
+  addWindow(w: GraphWindow, born: number): void {
+    this.flashAt = born;
+    this.lastWindow = { label: w.label, confidence: w.confidence };
+    // The final flushed window is judged but never sent to the policy: no token travels.
+    if (w.decision) this.windows.push({ born, out: outcomeOf(w.decision.action, w.decision.reason_codes[0]) });
+  }
+
+  addDecoy(d: Decoy, born: number): void {
+    this.decoys.push({ born, out: outcomeOf(d.decision.action, d.decision.reason_codes[0]) });
+  }
+
+  /** Counted by the server but still travelling on screen, per outcome. */
+  inFlight(now: number, into: InFlight): InFlight {
+    into.block = into.throttled = into.review = into.logged = into.exempt = 0;
+    for (const q of this.flows) if (now - q.born < T_END) into[q.out] += 1;
+    for (const q of this.windows) if (now - q.born < TOKEN_ARRIVE) into[q.out] += 1;
+    for (const q of this.decoys) if (now - q.born < TOKEN_ARRIVE) into[q.out] += 1;
+    return into;
+  }
+
+  geo(): Geo {
+    return geo(this.W, this.H);
+  }
+
+  // --- drawing helpers ---------------------------------------------------------------
+
+  fontSize(): number {
+    return Math.max(12, Math.min(17, this.W / 82));
+  }
+
+  text(s: string, x: number, y: number, o: { size?: number; weight?: number; color?: string; align?: CanvasTextAlign; base?: CanvasTextBaseline; mono?: boolean } = {}): void {
+    const g = this.g;
+    g.font = `${o.weight ?? 500} ${o.size ?? 14}px ${o.mono ? this.c.mono : this.c.font}`;
+    g.fillStyle = o.color ?? this.c["ink-2"];
+    g.textAlign = o.align ?? "left";
+    g.textBaseline = o.base ?? "alphabetic";
+    g.fillText(s, x, y);
+  }
+
+  line(x1: number, y1: number, x2: number, y2: number, color: string, width = 1, dash: number[] = []): void {
+    const g = this.g;
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.setLineDash(dash);
+    g.beginPath();
+    g.moveTo(x1, y1);
+    g.lineTo(x2, y2);
+    g.stroke();
+    g.setLineDash([]);
+  }
+
+  /** Squares are attack-labelled flows, circles benign, so truth never depends on colour. */
+  shape(x: number, y: number, r: number, color: string, attack: boolean, alpha = 1): void {
+    const g = this.g;
+    g.globalAlpha = alpha;
+    g.fillStyle = color;
+    g.beginPath();
+    if (attack) g.rect(x - r, y - r, 2 * r, 2 * r);
+    else g.arc(x, y, r * 1.1, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = 1;
+  }
+
+  colorOf(out: Outcome): string {
+    return { block: this.c.block, throttled: this.c.throttle, review: this.c.review, logged: this.c.logged, exempt: this.c.exempt }[out];
+  }
+
+  // --- frame ---------------------------------------------------------------------------
+
+  draw(now: number): void {
+    this.g.clearRect(0, 0, this.W, this.H);
+    if (!this.W || !this.H) return;
+    void now;
+  }
+
+  get context(): CanvasRenderingContext2D {
+    return this.g;
+  }
+}
