@@ -159,7 +159,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P11.14 ChainRibbon rows and log count
 - [x] P11.15 Screenshots at both sizes; fix overflow
 - [x] P11.16 All web checks
-- [ ] P11.gate
+- [x] P11.gate
 
 ## P12: Actions: release, verify, tamper, honeypot, keyboard
 - [ ] P12.1 Toast component (single element, polite live region)
