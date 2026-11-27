@@ -7,15 +7,29 @@ per-session proxy objects and never modified.
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 
+from dashboard.server import contract as C
 from dashboard.server.datasets import DatasetError, LoadedDataset
 from dashboard.server.paths import REPO_ROOT
 from dashboard.server.profiles import LoadedProfile
 from dashboard.server.scenario import build_stream
+from services.logbook.sqlite_store import SQLiteLogbookStore
 
 Emit = Callable[[str, object], None]
+LOG_TAIL = 12
+SUMMARY_KEYS = ("tier", "label", "action", "verdict_was")
+
+
+def _plain(value) -> str:
+    return str(getattr(value, "value", value))
+
+
+def _summary(payload: dict) -> str:
+    """A short line for the chain ribbon: the payload's tier, label, action and correction."""
+    return " ".join(_plain(payload[key]) for key in SUMMARY_KEYS if payload.get(key) is not None)
 
 
 class LiveSession:
@@ -38,3 +52,28 @@ class LiveSession:
         self.total = sum(1 for step in self.steps if step.kind == "event")
         self.processed = 0
         self.sys = None
+        self.logbook: SQLiteLogbookStore | None = None
+        self.log_entries = 0
+        self._log_tail: deque[C.LogRow] = deque(maxlen=LOG_TAIL)
+
+    async def start(self) -> None:
+        self.logbook = SQLiteLogbookStore(self.db_path)
+        append = self.logbook.append
+
+        async def recording_append(entry_type, payload, actor="system"):
+            entry = await append(entry_type, payload, actor)
+            self._log_tail.append(C.LogRow(
+                index=self.log_entries, entry_id=entry.entry_id,
+                entry_type=_plain(entry.entry_type), actor=entry.actor,
+                ts=entry.ts.isoformat(), prev_hash=entry.prev_hash,
+                entry_hash=entry.entry_hash, summary=_summary(entry.payload)))
+            self.log_entries += 1
+            return entry
+
+        # The logbook belongs to this session, so wrapping its method here is safe.
+        self.logbook.append = recording_append
+
+    async def close(self) -> None:
+        if self.logbook is not None:
+            self.logbook.close()
+            self.logbook = None

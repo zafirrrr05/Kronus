@@ -50,7 +50,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P5.1 `scenario.py`: Step, constants, file order
 - [x] P5.2 scenario chapters, clock gaps and fallback
 - [x] P5.3 `live.py`: construction, steps and totals
-- [ ] P5.4 start(): logbook with row capture
+- [x] P5.4 start(): logbook with row capture
 - [ ] P5.5 start(): KronusSystem with OPA, offline explainer, drift watcher
 - [ ] P5.6 recording graph builder
 - [ ] P5.7 per-session timing proxies and feature capture
