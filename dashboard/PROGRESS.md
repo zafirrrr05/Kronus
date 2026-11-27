@@ -95,7 +95,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P7.7 reducer: benchmark lanes and histograms
 - [x] P7.8 `api/client.ts`: typed fetch with server error text
 - [x] P7.9 `api/stream.ts`: connect, batch per frame, close on terminal states
-- [ ] P7.10 stream reconnect and banner state, with a unit test using a fake EventSource
+- [x] P7.10 stream reconnect and banner state, with a unit test using a fake EventSource
 - [ ] P7.11 `store/app.ts`: screen, selection, run state, toast, drawer, theme, reload persistence
 - [ ] P7.gate
 
