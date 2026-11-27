@@ -194,7 +194,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P14.8 performance: no re-render per frame, stable memory over a full run
 - [x] P14.9 small-text and contrast pass using screenshots
 - [x] P14.10 Browser tests
-- [ ] P14.gate
+- [x] P14.gate
 
 ## P15: Rehearsal and release
 - [ ] P15.1 `dashboard/README.md`: what it is, setup, run, tests, layout
