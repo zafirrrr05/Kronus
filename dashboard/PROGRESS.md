@@ -138,7 +138,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P10.12 catch-up rules, particle cap, reduced motion
 - [x] P10.13 Live screen grid and ChapterStrip with processed and total
 - [x] P10.14 Header run controls: pause, step, speed, run state
-- [ ] P10.15 Visual comparison with the mockup using `node scripts/shots.mjs`; fix differences
+- [x] P10.15 Visual comparison with the mockup using `node scripts/shots.mjs`; fix differences
 - [ ] P10.16 Browser test
 - [ ] P10.gate
 
