@@ -5,7 +5,7 @@ import type { Decoy, FlowMark, GraphWindow } from "../contract";
 import { outcomeOf } from "../lib/outcome";
 import { tokens } from "../lib/theme";
 import type { Outcome } from "../store/types";
-import { fyOf, geo, ROWS, T_END, TOKEN_ARRIVE, yFrac, yOf, type Geo } from "./geometry";
+import { clamp01, ease, fyOf, geo, jitter, lerp, rowOf, ROWS, T_END, T_GATE, T_RULER, TOKEN_ARRIVE, yFrac, yOf, type Geo } from "./geometry";
 
 const THEME = ["ink", "ink-2", "ink-3", "line", "line-strong", "surface", "raised", "fast", "graph", "decoy",
   "block", "throttle", "review", "logged", "exempt", "font", "mono"] as const;
@@ -215,6 +215,49 @@ export class Stage {
     }
   }
 
+  /** Flows: born at the left, cross the ruler at the height of their probability, pass
+      the gate and settle in their outcome row. Each is also copied into the graph window. */
+  private drawFlows(G: Geo, now: number): void {
+    const c = this.c;
+    let keep = 0;
+    for (const q of this.flows) if (now - q.born < T_END) this.flows[keep++] = q;
+    this.flows.length = keep;
+    const trail = this.reduceMotion ? 0 : 3;
+    for (const q of this.flows) {
+      const age = now - q.born;
+      if (age < 0) continue;
+      const spawn = fyOf(G, 0.42 + jitter(q.i, 3) * 0.3);
+      const yr = yOf(G, q.p) + jitter(q.i, 7) * 7;
+      const yo = fyOf(G, rowOf(q.out).at) + jitter(q.i, 11) * G.rowH * 0.5;
+      const col = age < T_GATE ? c.fast : this.colorOf(q.out);
+      for (let k = trail; k >= 0; k--) {
+        const t = age - k * 0.045;
+        if (t < 0) continue;
+        let x: number;
+        let y: number;
+        if (t < T_RULER) {
+          const u = t / T_RULER;
+          x = lerp(G.x0, G.xR, u);
+          y = lerp(spawn, yr, ease(u));
+        } else if (t < T_GATE) {
+          x = lerp(G.xR, G.xG, (t - T_RULER) / (T_GATE - T_RULER));
+          y = yr;
+        } else {
+          const u = clamp01((t - T_GATE) / (T_END - T_GATE));
+          x = lerp(G.xG, G.xO + 10, u);
+          y = lerp(yr, yo, ease(u));
+        }
+        this.shape(x, y, 4.6 - k * 0.7, col, q.attack, k ? 0.35 - k * 0.08 : 1);
+      }
+      if (age < 0.7) {
+        const u = ease(age / 0.7);
+        const b = G.box;
+        const tx = b.x + b.w * (0.5 + jitter(q.i, 5) * 0.9);
+        this.shape(lerp(G.x0, tx, u), lerp(spawn, b.y, u * u), 2.4, c.graph, q.attack, 0.65);
+      }
+    }
+  }
+
   // --- frame ---------------------------------------------------------------------------
 
   draw(now: number): void {
@@ -225,6 +268,7 @@ export class Stage {
     this.drawFastLane(G, fs);
     this.drawRecent(G);
     this.drawGate(G, fs);
+    this.drawFlows(G, now);
     void now;
   }
 
