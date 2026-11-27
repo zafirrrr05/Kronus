@@ -14,11 +14,13 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 
 from dashboard.server import contract as C
 from dashboard.server.benchmark import LANES, BenchmarkRun
 from dashboard.server.datasets import DatasetError, LoadedDataset, load_dataset
+from dashboard.server.evidence import load_evidence
+from dashboard.server.live import NSL_TRAIN, _training_features
 from dashboard.server.paths import REPO_ROOT, opa_binary
 from dashboard.server.preflight import run_preflight
 from dashboard.server.profiles import (
@@ -37,6 +39,11 @@ NSL_TEST_FILE = "data/real/KDDTest+.txt"
 DATASET_SUFFIXES = (".csv", ".txt")
 MAX_UPLOAD_BYTES = 600 * 1024 * 1024
 KEEP_RUNS = 4
+BUILD_NOTICE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>KRONUS dashboard</title></head><body style="font-family:sans-serif;margin:3rem">
+<h1>The web app is not built yet</h1>
+<p>The API is running. Build the screens once, then reload this page:</p>
+<pre>cd dashboard/web &amp;&amp; npm ci &amp;&amp; npm run build</pre></body></html>"""
 SSE_POLL_SECONDS = 0.05
 SSE_PING_SECONDS = 10.0
 
@@ -169,6 +176,16 @@ class AppState:
             for suffix in ("", "-wal", "-shm"):
                 Path(f"{run.db_path}{suffix}").unlink(missing_ok=True)
 
+    def warm_drift_baseline(self) -> None:
+        """Builds the training-feature baseline for drift once, in the background, so the end
+        of the first live run does not wait for it."""
+        train = self.root / NSL_TRAIN
+        if train.is_file():
+            try:
+                _training_features(train)
+            except Exception:
+                log.exception("Could not build the drift baseline from %s", train)
+
     def run(self, run_id: str) -> Run:
         with self.lock:
             run = self.runs.get(run_id)
@@ -189,7 +206,12 @@ def create_app(repo_root: Path | None = None, data_dir: Path | None = None) -> F
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         state.scan_datasets()
+        warm = threading.Thread(target=state.warm_drift_baseline, name="drift-baseline",
+                                daemon=True)
+        warm.start()
         yield
+        if state.current is not None:
+            state.current.stop()
 
     app = FastAPI(title="KRONUS dashboard", lifespan=lifespan)
     app.state.dashboard = state
@@ -326,5 +348,25 @@ def create_app(repo_root: Path | None = None, data_dir: Path | None = None) -> F
     def tamper(run_id: str) -> C.TamperResult:
         run = state.run(run_id)
         return answer(lambda: run.call(lambda session: session.tamper()))
+
+    @app.get("/api/evidence", response_model=C.EvidenceReport)
+    def evidence() -> C.EvidenceReport:
+        return load_evidence(root)
+
+    dist = root / "dashboard" / "web" / "dist"
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def web(path: str):
+        """The built web app. Unknown paths get index.html; before a build, a notice."""
+        if path.startswith("api/"):
+            raise HTTPException(404, f"No API route /{path}")
+        index = dist / "index.html"
+        if path:
+            candidate = (dist / path).resolve()
+            if candidate.is_file() and candidate.is_relative_to(dist.resolve()):
+                return FileResponse(candidate)
+        if index.is_file():
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        return HTMLResponse(BUILD_NOTICE)
 
     return app
