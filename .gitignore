@@ -65,3 +65,6 @@ infra/*.env
 infra/*.key
 infra/*.pem
 infra/*.secret
+
+# Dashboard runtime data (per-run logs, uploaded datasets)
+data/dashboard/
