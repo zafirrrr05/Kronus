@@ -100,7 +100,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P7.gate
 
 ## P8: Shell and Set up screen
-- [ ] P8.1 `styles/tokens.css` copied verbatim; base styles in `app.css`; fonts load
+- [x] P8.1 `styles/tokens.css` copied verbatim; base styles in `app.css`; fonts load
 - [ ] P8.2 Header: brand, nav, `?screen=` sync
 - [ ] P8.3 Four empty screens with empty states
 - [ ] P8.4 Setup: catalog loading, dataset cards
