@@ -120,7 +120,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P9.5 metrics, switching to headline when done
 - [x] P9.6 parity panel for all three values and pending
 - [x] P9.7 lanes that cannot run; caveats; header controls for benchmark speed
-- [ ] P9.8 Browser test and visual check
+- [x] P9.8 Browser test and visual check
 - [ ] P9.gate
 
 ## P10: The stage
