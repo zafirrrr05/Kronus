@@ -25,7 +25,7 @@ function DatasetCard({ dataset, selected, onSelect }: { dataset: DatasetInfo; se
       className="choice"
       data-testid={`dataset-card-${dataset.id}`}
       onClick={onSelect}
-      style={{ textAlign: "left", background: selected ? undefined : "none" }}
+     
     >
       <b>{dataset.name}</b>
       <span>
@@ -181,12 +181,12 @@ export function Setup() {
       <section>
         <h2>2. Choose what to show</h2>
         <div role="radiogroup" aria-label="Mode" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <button type="button" role="radio" className="choice" style={{ textAlign: "left" }} data-testid="mode-benchmark"
+          <button type="button" role="radio" className="choice" data-testid="mode-benchmark"
             aria-checked={selection.mode === "benchmark"} onClick={() => select({ mode: "benchmark" })}>
             <b>Reproduce the benchmark</b>
             <span>Score every row with the repository&apos;s own evaluation steps and compare the result with the committed file.</span>
           </button>
-          <button type="button" role="radio" className="choice" style={{ textAlign: "left" }} data-testid="mode-live"
+          <button type="button" role="radio" className="choice" data-testid="mode-live"
             aria-checked={selection.mode === "live"} onClick={() => select({ mode: "live" })}>
             <b>Live defense</b>
             <span>Replay flows one at a time through the whole system: both models, honeypot, policy and logbook.</span>
@@ -205,7 +205,7 @@ export function Setup() {
         <h3>Models</h3>
         <div role="radiogroup" aria-label="Models" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {catalog?.profiles.map((p) => (
-            <button key={p.id} type="button" role="radio" className="choice" style={{ textAlign: "left" }} data-testid={`profile-${p.id}`}
+            <button key={p.id} type="button" role="radio" className="choice" data-testid={`profile-${p.id}`}
               aria-checked={selection.profileId === p.id} onClick={() => select({ profileId: p.id })}>
               <b>{p.label}</b>
               <span>

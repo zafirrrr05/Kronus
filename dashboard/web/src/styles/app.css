@@ -231,5 +231,7 @@ nav button[aria-current="page"] { background: var(--raised); color: var(--ink); 
 .drop.over { border-color: var(--ink); background: var(--raised); }
 .drop label { cursor: pointer; }
 .choice:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+button.choice { background: none; color: inherit; text-align: left; width: 100%; }
+button.choice[aria-checked="true"] { background: var(--raised); }
 .reason { font-size: var(--t-1); color: var(--ink-2); }
 
