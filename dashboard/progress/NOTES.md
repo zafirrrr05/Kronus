@@ -22,4 +22,8 @@ rises by one per message of a run. `data` validates against `PAYLOADS[type]`.
 
 ## Disagreements and observations
 
-(none yet)
+- P2: rows read from a user's CSV are tagged `DataOrigin.REAL`, because the repo's replay
+  helpers (`build_feature_matrix`, `build_labeled_snapshots`) assert that origin. The tag
+  means "not synthetic"; the hosts note still says the addresses are taken from the file.
+- P2: a profile counts as having the fast lane only when both `bouncer.json` and
+  `calibration.json` exist, since `BouncerModel.load` needs both.

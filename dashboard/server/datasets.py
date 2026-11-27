@@ -115,7 +115,8 @@ def _open_text(path: Path):
         encoding = "utf-8-sig"
     except UnicodeDecodeError:
         encoding = "latin-1"
-    return open(path, encoding=encoding, newline="")
+    # errors="replace": a stray byte after the first megabyte must not abort the load.
+    return open(path, encoding=encoding, errors="replace", newline="")
 
 
 def _count(value: str, column: str) -> int:
