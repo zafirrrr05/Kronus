@@ -17,8 +17,10 @@ from dashboard.server.paths import REPO_ROOT
 from dashboard.server.profiles import LoadedProfile
 from dashboard.server.scenario import build_stream
 from libs.event_bus import InMemoryEventBus
+from libs.schemas import GraphSnapshot, TelemetryEvent
 from pipeline.kronus_system import KronusSystem
 from services.drift_watcher.retrainer import DriftWatcher
+from services.graph_builder.builder import WindowedGraphBuilder
 from services.llm_explainer.explainer import LLMExplainer
 from services.logbook.sqlite_store import SQLiteLogbookStore
 from services.response_engine.engine import ResponseEngine
@@ -36,6 +38,29 @@ def _plain(value) -> str:
 def _summary(payload: dict) -> str:
     """A short line for the chain ribbon: the payload's tier, label, action and correction."""
     return " ".join(_plain(payload[key]) for key in SUMMARY_KEYS if payload.get(key) is not None)
+
+
+class RecordingGraphBuilder(WindowedGraphBuilder):
+    """The repo's graph builder, unchanged, plus a record of the last closed window and the
+    events that went into it (copied from the buffer before the window closes)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.last: tuple[GraphSnapshot, list[TelemetryEvent]] | None = None
+
+    def ingest(self, event: TelemetryEvent) -> GraphSnapshot | None:
+        members = list(self._buffer)
+        snapshot = super().ingest(event)
+        if snapshot is not None:
+            self.last = (snapshot, members)
+        return snapshot
+
+    def flush(self, end_time) -> GraphSnapshot | None:
+        members = list(self._buffer)
+        snapshot = super().flush(end_time)
+        if snapshot is not None:
+            self.last = (snapshot, members)
+        return snapshot
 
 
 class LiveSession:
@@ -90,6 +115,8 @@ class LiveSession:
         drift_watcher = DriftWatcher(baseline_features={})
         self.sys = KronusSystem(InMemoryEventBus(), self.profile.bouncer, self.profile.detective,
                                 self.engine, self.logbook, self.explainer, drift_watcher)
+        self.graph = RecordingGraphBuilder()
+        self.sys._graph_builder = self.graph
         await self.sys.start()
 
     async def close(self) -> None:
