@@ -57,8 +57,13 @@ def detective_explain(model: DetectiveModel, snapshot: GraphSnapshot,
                              bytes_total=n.bytes_total, ports=n.unique_ports_contacted)
              for n in snapshot.nodes]
     pipeline_edges = set(verdict.evidence.edge_ids) if verdict is not None else set()
+    method = verdict.evidence.attribution_method if verdict is not None else "attention_rollout"
+    method = getattr(method, "value", method)
+    edge_ids = list(verdict.evidence.edge_ids) if verdict is not None else []
     if not snapshot.edges:
-        return {"probs": {}, "nodes": nodes, "edges": []}
+        evidence = C.EvidenceInfo(method=method, edge_ids=edge_ids, tied_edges=0, k=k,
+                                  discriminative=False)
+        return {"probs": {}, "nodes": nodes, "edges": [], "evidence": evidence}
     node_feats, src_idx, dst_idx, edge_feats, _, edge_pairs = snapshot_to_arrays(snapshot)
     logits, rollout = forward_with_attention(model.params, node_feats, src_idx, dst_idx,
                                              edge_feats)
@@ -74,4 +79,15 @@ def detective_explain(model: DetectiveModel, snapshot: GraphSnapshot,
         "probs": {name: float(p) for name, p in zip(CLASS_NAMES, probs, strict=True)},
         "nodes": nodes,
         "edges": edges,
+        "evidence": _evidence(attention, method, edge_ids, k),
     }
+
+
+def _evidence(attention: np.ndarray, method: str, edge_ids: list[str], k: int) -> C.EvidenceInfo:
+    """How many links score at least as high as the k-th highest. When more than k do, the
+    top k the pipeline reports were picked from a tie, so they cannot be called the reason."""
+    ranked = np.sort(attention)[::-1]
+    kth = ranked[min(k, len(ranked)) - 1]
+    tied = int((attention >= kth - 1e-6).sum())
+    return C.EvidenceInfo(method=method, edge_ids=edge_ids, tied_edges=tied, k=k,
+                          discriminative=tied <= k)
