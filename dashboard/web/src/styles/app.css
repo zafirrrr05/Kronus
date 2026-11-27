@@ -257,3 +257,4 @@ button.choice[aria-checked="true"] { background: var(--raised); }
 .dotplot details summary { font-size: var(--t-1); cursor: pointer; }
 .dotplot .notes { position: absolute; z-index: 5; max-width: 60ch; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: var(--s3); font-size: var(--t-1); color: var(--ink-2); display: flex; flex-direction: column; gap: var(--s2); }
 .axis01:focus-visible { outline: 2px solid var(--ink); }
+.skip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

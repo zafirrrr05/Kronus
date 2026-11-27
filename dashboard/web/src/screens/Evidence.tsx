@@ -5,6 +5,12 @@ import { f3, HOST_NAMES } from "../lib/format";
 
 type LaneKey = "bouncer" | "detective";
 
+/** The first clause of a long reason, for the cell; the full text is on hover and in the notes. */
+export function firstClause(text: string): string {
+  const cut = text.search(/ — |\. /);
+  return cut > 0 ? text.slice(0, cut) : text;
+}
+
 /** The F1 axis starts at the lowest value shown, rounded down to 0.1; it ends at 1. */
 export function axisLow(report: EvidenceReport): number {
   const values: number[] = [report.slo_f1];
@@ -20,8 +26,8 @@ function LaneCell({ row, lane, low, slo }: { row: ExperimentRow; lane: LaneKey; 
   const at = (v: number) => `calc((100% - 64px) * ${(v - low) / (1 - low)})`;
   if (l.status === "skipped") {
     return (
-      <div className="skip" data-testid={testId} data-status={l.status}>
-        Not trained: {l.note}
+      <div className="skip" data-testid={testId} data-status={l.status} title={l.note ?? ""} tabIndex={0} aria-label={`Not trained. ${l.note ?? ""}`}>
+        Not trained: {firstClause(l.note ?? "")}
       </div>
     );
   }
@@ -101,6 +107,13 @@ export function Evidence() {
                       {row.notes.map((n) => (
                         <p key={n}>{n}</p>
                       ))}
+                      {(["bouncer", "detective"] as const).map((lane) =>
+                        row[lane].note ? (
+                          <p key={lane}>
+                            {lane === "bouncer" ? "Fast lane" : "Graph lane"}: {row[lane].note}
+                          </p>
+                        ) : null,
+                      )}
                       <p className="mono">{row.source_file}</p>
                     </div>
                   </details>
