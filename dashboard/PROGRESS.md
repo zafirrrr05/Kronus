@@ -149,10 +149,10 @@ Tick a box in the same commit that finishes the step.
 - [x] P11.4 `graph/draw.ts`
 - [x] P11.5 GraphPanel: canvas, meta, probabilities, label truth
 - [x] P11.6 GraphPanel: busiest host, tie warning, hover counts
-- [ ] P11.7 Inspector: header, confidence meter, outcome chip
-- [ ] P11.8 Inspector: SHAP bars and plain names
-- [ ] P11.9 Inspector: narrative, ATT&CK, graph-lane variant
-- [ ] P11.10 Inspector: follow mode, pinning, request limit
+- [x] P11.7 Inspector: header, confidence meter, outcome chip
+- [x] P11.8 Inspector: SHAP bars and plain names
+- [x] P11.9 Inspector: narrative, ATT&CK, graph-lane variant
+- [x] P11.10 Inspector: follow mode, pinning, request limit
 - [ ] P11.11 ScoresPanel
 - [ ] P11.12 BreakerPanel: cells and block list
 - [ ] P11.13 SpeedPanel and drift

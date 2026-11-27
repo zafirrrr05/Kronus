@@ -245,3 +245,4 @@ button.choice[aria-checked="true"] { background: var(--raised); }
 .progress .bar { height: 4px; background: var(--raised); border-radius: 2px; overflow: hidden; }
 .progress .bar i { display: block; height: 100%; background: var(--ink-2); }
 .progress b { color: var(--ink); }
+.shapnote { font-size: var(--t-1); color: var(--ink-2); }
