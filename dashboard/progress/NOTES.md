@@ -35,3 +35,16 @@ rises by one per message of a run. `data` validates against `PAYLOADS[type]`.
   inspector explains the real verdict object.
 - P5: `ingest_to_block` is the wall time of the whole `ingest_event` call for flows whose
   fast-lane decision was a block; `decoy_to_block` the same for honeypot sessions.
+- P6 (measured on this laptop, real server via HTTP): benchmark on KDDTest+ at speed 1
+  finished in 32 s (scoring both lanes takes the first seconds, then about 20 s of reveal);
+  both lanes report `match`. Live scenario (1700 flows) requested at 200/s reached idle in
+  36 s (about 47 flows/s: one OPA process per decision, p95 18.5 ms). 18 windows, 81 blocks,
+  250 throttled by the breaker, chain of 4230 entries verified in 50 ms.
+- P6: a live step rarely suspends (OPA is a blocking subprocess), so the step loop yields
+  after every step; without that, commands waited for the whole stream when the requested
+  speed was above what OPA allows. Stop answers only once the run has stopped.
+- P5 review: a step that raises (for example OPA failing) ends the run with `run_error`
+  and state `error`; the session's counters are not reconciled afterwards, because the
+  run is over. A graph verdict the policy rejects (malformed input) would be emitted with
+  `decision: null`, like the final flushed window; the pipeline only rejects malformed
+  verdicts, which the models do not produce.
