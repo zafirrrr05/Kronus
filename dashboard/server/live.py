@@ -471,3 +471,19 @@ class LiveSession:
             decision=decision_info(decision, record.target_ip) if decision else None,
             attck_id=technique.technique_id if technique is not None else None,
             narrative=narrative)
+
+    async def correct(self, request: C.CorrectionRequest) -> C.CorrectionEvent:
+        """A presenter's verdict on a decision. A false positive releases the block now.
+        An address the pipeline never decided on raises KeyError."""
+        try:
+            await self.sys.record_correction(request.target_ip, request.is_false_positive,
+                                             request.operator)
+        except ValueError as exc:
+            raise KeyError(str(exc)) from exc
+        event = C.CorrectionEvent(
+            target_ip=request.target_ip, is_false_positive=request.is_false_positive,
+            operator=request.operator,
+            still_blocked=self.engine.is_blocked(request.target_ip, self.clock))
+        self.emit("correction", event)
+        self.emit("tick", self.tick())
+        return event

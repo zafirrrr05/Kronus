@@ -60,7 +60,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P5.11 finish() and advance_clock()
 - [x] P5.12 drift()
 - [x] P5.13 verdict_detail() with the real verdict for narratives
-- [ ] P5.14 correct()
+- [x] P5.14 correct()
 - [ ] P5.15 decoy() simulated
 - [ ] P5.16 real SSH honeypot start, status, stop
 - [ ] P5.17 verify() and tamper() on a copy; close()
