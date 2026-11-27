@@ -76,6 +76,39 @@ def load_profile(profile_id: str, root: Path) -> LoadedProfile:
     raise KeyError(profile_id)
 
 
+FAMILY = {"nsl_kdd": "NSL-KDD", "cic_ids2017": "CIC-IDS2017", "unsw_nb15": "UNSW-NB15",
+          "cicids2018": "CSE-CIC-IDS2018", "kronus_csv": "your own CSV"}
+BENCHMARK_NOTE = ("Benchmark replay follows the repo's own evaluation procedure. Only the reveal "
+                  "order on screen is shuffled.")
+SCENARIO_NOTE = ("Scenario order replays selected segments, so live scores differ from the "
+                 "benchmark scores.")
+FILE_NOTE = "File order mixes traffic types, so live scores differ from the benchmark scores."
+FIREWALL_NOTE = "Blocks are in-memory records. No firewall rule is changed."
+SPEED_NOTE = ("Speed is limited by one OPA process per decision and is not the README "
+              "throughput target.")
+
+
 def run_caveats(ds_info: C.DatasetInfo, profile_info: C.ProfileInfo, mode: str,
                 stream_order: str | None) -> list[str]:
-    raise NotImplementedError
+    """The sentences a run must show, in order: where the hosts came from, the dataset's own
+    warnings, whether the models were trained on this data family, and what the mode means."""
+    caveats: list[str] = []
+    if ds_info.hosts != "real":
+        caveats.append(ds_info.provenance)
+    caveats.extend(ds_info.warnings)
+    family = FAMILY[ds_info.format]
+    if profile_info.trained_on != family:
+        caveats.append(f"Cross-dataset run: the models were trained on "
+                       f"{profile_info.trained_on}, this data is {family}. Do not expect the "
+                       f"published scores.")
+    elif profile_info.id.startswith(f"{EXPERIMENTS}/") and \
+            profile_info.id != f"{EXPERIMENTS}/repo_data":
+        caveats.append("These models were trained on part of this dataset family, so some rows "
+                       "may overlap their training data.")
+    if mode == "benchmark":
+        caveats.append(BENCHMARK_NOTE)
+    else:
+        caveats.append(FILE_NOTE if stream_order == "file" else SCENARIO_NOTE)
+        caveats.append(FIREWALL_NOTE)
+        caveats.append(SPEED_NOTE)
+    return caveats
