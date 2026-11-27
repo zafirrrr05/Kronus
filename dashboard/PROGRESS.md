@@ -115,10 +115,10 @@ Tick a box in the same commit that finishes the step.
 ## P9: Benchmark screen
 - [x] P9.1 `bench/hist.ts` ported with a typed theme
 - [x] P9.2 useCanvasSize hook (ResizeObserver, devicePixelRatio)
-- [ ] P9.3 LaneCard: title, revealed count, histogram
-- [ ] P9.4 confusion counts
-- [ ] P9.5 metrics, switching to headline when done
-- [ ] P9.6 parity panel for all three values and pending
+- [x] P9.3 LaneCard: title, revealed count, histogram
+- [x] P9.4 confusion counts
+- [x] P9.5 metrics, switching to headline when done
+- [x] P9.6 parity panel for all three values and pending
 - [ ] P9.7 lanes that cannot run; caveats; header controls for benchmark speed
 - [ ] P9.8 Browser test and visual check
 - [ ] P9.gate
