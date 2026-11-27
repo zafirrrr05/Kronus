@@ -180,7 +180,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P13.3 lane cells by status
 - [x] P13.4 notes, source files, footnote
 - [x] P13.5 fit both sizes
-- [ ] P13.6 Browser test
+- [x] P13.6 Browser test
 - [ ] P13.gate
 
 ## P14: Presentation quality
