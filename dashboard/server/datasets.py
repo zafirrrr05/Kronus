@@ -307,11 +307,21 @@ def load_dataset(path: Path, dataset_id: str, name: str,
         raise DatasetError(f"{path.name} has no usable rows: every row was empty or had a "
                            "label the loader does not know.")
     categories = dict(Counter(row.category for row in rows))
+    labelled = any(category != "unlabelled" for category in categories)
     hosts, provenance = HOSTS[fmt]
+    warnings = []
+    if truncated:
+        warnings.append(f"Large file: {len(rows):,} rows were kept (every label keeps its first "
+                        f"rows in file order). Results describe this sample, not the whole "
+                        f"file.")
+    if sha == NSL_TRAIN_SHA256:
+        warnings.append("This is the training file for the default models. Scores on it are "
+                        "not a test result.")
+    if not labelled:
+        warnings.append("No labels in this file, so no accuracy can be computed.")
     info = C.DatasetInfo(
         id=dataset_id, name=name, format=fmt, rows=len(rows), truncated=truncated,
-        sha256=sha, categories=categories,
-        labelled=any(category != "unlabelled" for category in categories),
-        hosts=hosts, provenance=provenance, warnings=[],
+        sha256=sha, categories=categories, labelled=labelled,
+        hosts=hosts, provenance=provenance, warnings=warnings,
     )
     return LoadedDataset(info=info, rows=rows)

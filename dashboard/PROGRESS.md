@@ -22,7 +22,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P2.5 generic CSV loader with `Line N` errors and the label map
 - [x] P2.6 large-file sampling that keeps every label, in file order
 - [x] P2.7 load_dataset: hashing, loader dispatch, loader errors become DatasetError
-- [ ] P2.8 load_dataset: provenance table and warnings
+- [x] P2.8 load_dataset: provenance table and warnings
 - [ ] P2.9 `profiles.py`: discover_profiles
 - [ ] P2.10 profiles: load_profile
 - [ ] P2.11 profiles: run_caveats
