@@ -10,17 +10,22 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import threading
 from pathlib import Path
 
 from dashboard.server import contract as C
+from dashboard.server.benchmark import BenchmarkRun
 from dashboard.server.datasets import LoadedDataset
+from dashboard.server.metrics import RunningTally
 from dashboard.server.profiles import LoadedProfile
 
 log = logging.getLogger("dashboard.runner")
 
 ENDED = ("finished", "stopped", "error")
 START_WAIT_SECONDS = 15.0     # how long a command waits for the session to start
+BENCH_INTERVAL = 0.1          # seconds between benchmark reveal ticks
+BENCH_FULL_SECONDS = 20.0     # at speed 1.0 everything is revealed in about this long
 
 
 class RunConflict(Exception):
@@ -106,6 +111,76 @@ class Run:
             self._started.set()
 
     async def _run(self) -> None:
+        await self._run_benchmark()
+
+    # --- benchmark --------------------------------------------------------------------
+
+    async def _run_benchmark(self) -> None:
+        bench = BenchmarkRun(self.dataset, self.profile, seed=self.seed, root=self.root)
+        lanes = bench.lanes()
+        # Scoring every row takes a few seconds; do it off the loop so commands still answer.
+        items = {lane: await asyncio.to_thread(bench.items, lane) for lane in lanes}
+        self.session = bench
+        self._bench_lanes = lanes
+        self._bench_items = items
+        self._bench_revealed = {lane: 0 for lane in lanes}
+        self._bench_tallies = {lane: RunningTally() for lane in lanes}
+        self._bench_done: dict[str, C.BenchDone] = {}
+        self.emit("run_started", C.RunStarted(
+            mode="benchmark", dataset=self.dataset.info, profile=self.profile.info,
+            stream_order=None, total_events=sum(len(v) for v in items.values()),
+            caveats=self.caveats))
+        self.set_state("running")
+        self._started.set()
+        progress = 0.0
+        last = self.loop.time()
+        while not self._stop_requested and len(self._bench_done) < len(lanes):
+            await asyncio.sleep(BENCH_INTERVAL)
+            now = self.loop.time()
+            elapsed, last = now - last, now
+            if self.state != "running":
+                continue
+            async with self.lock:
+                progress = min(1.0, progress + elapsed * self.speed / BENCH_FULL_SECONDS)
+                for lane in lanes:
+                    self._reveal(lane, math.ceil(progress * len(items[lane])))
+        if self._stop_requested:
+            await self._stop()
+            return
+        self.report = self._bench_report("finished")
+        self.emit("run_finished", C.RunFinished(state="finished", summary={
+            "lanes": {lane: done.parity for lane, done in self._bench_done.items()}}))
+        self.set_state("finished")
+
+    def _reveal(self, lane: str, upto: int) -> None:
+        """Reveals the lane's items up to position `upto` and reports the new ones."""
+        if lane in self._bench_done:
+            return
+        items = self._bench_items[lane]
+        start, upto = self._bench_revealed[lane], min(upto, len(items))
+        if upto > start:
+            new = items[start:upto]
+            tally = self._bench_tallies[lane]
+            for item in new:
+                tally.add(bool(item.truth), bool(item.predicted))
+            self._bench_revealed[lane] = upto
+            self.emit("bench_tick", C.BenchTick(lane=lane, revealed=upto, total=len(items),
+                                                tally=tally.tally(), items=new))
+        if self._bench_revealed[lane] >= len(items):
+            done = self.session.done(lane)
+            self._bench_done[lane] = done
+            self.emit("bench_done", done)
+
+    def _bench_report(self, state: str) -> C.RunReport:
+        return C.RunReport(
+            run_id=self.run_id, mode="benchmark", state=state, dataset=self.dataset.info,
+            profile=self.profile.info, processed=sum(self._bench_revealed.values()),
+            bouncer=None, detective=None, actions={}, latency=[], log_entries=0, chain=None,
+            bench=[self._bench_done[lane] for lane in self._bench_lanes
+                   if lane in self._bench_done],
+            caveats=self.caveats)
+
+    async def _stop(self) -> None:
         raise NotImplementedError
 
     async def _close_session(self) -> None:
