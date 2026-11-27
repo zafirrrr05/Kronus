@@ -26,6 +26,9 @@ from dashboard.server.scenario import T0, build_stream
 from libs.event_bus import InMemoryEventBus
 from libs.schemas import DetectionVerdict, GraphSnapshot, PolicyDecision, TelemetryEvent
 from pipeline.kronus_system import KronusSystem
+from services.bouncer.features import FEATURE_NAMES
+from services.bouncer.train import build_feature_matrix
+from services.drift_watcher.metrics import PSI_DRIFT_THRESHOLD, per_feature_drift
 from services.drift_watcher.retrainer import DriftWatcher
 from services.graph_builder.builder import WindowedGraphBuilder
 from services.llm_explainer.explainer import LLMExplainer
@@ -33,6 +36,7 @@ from services.logbook.sqlite_store import SQLiteLogbookStore
 from services.response_engine.engine import ResponseEngine
 from services.response_engine.opa_client import PolicyClient
 from services.telemetry_exporter.converters import flow_row_to_event
+from twin.nsl_kdd import load_nsl_kdd
 
 Emit = Callable[[str, object], None]
 LOG_TAIL = 12
@@ -42,6 +46,8 @@ LATENCY_NAMES = ("ingest_to_block", "bouncer_infer", "detective_infer", "policy_
                  "decoy_to_block")
 # Service-level targets stated in README.md; the other latencies have none.
 LATENCY_TARGETS_MS = {"ingest_to_block": 400.0, "decoy_to_block": 200.0}
+NSL_TRAIN = "data/real/KDDTrain+.txt"
+NSL_PROFILES = ("registry", "experiments/repo_data")
 RATE_SECONDS = 3.0     # events per second is measured over this much recent wall time
 SUMMARY_KEYS = ("tier", "label", "action", "verdict_was")
 
@@ -74,6 +80,19 @@ class VerdictRecord:
 def _summary(payload: dict) -> str:
     """A short line for the chain ribbon: the payload's tier, label, action and correction."""
     return " ".join(_plain(payload[key]) for key in SUMMARY_KEYS if payload.get(key) is not None)
+
+
+_BASELINES: dict[str, dict[str, np.ndarray]] = {}
+
+
+def _training_features(train: Path) -> dict[str, np.ndarray]:
+    """The fast-lane features of KDDTrain+, replayed exactly as the model was trained.
+    Computed once per server process (it takes several seconds)."""
+    key = str(train.resolve())
+    if key not in _BASELINES:
+        X, _ = build_feature_matrix(load_nsl_kdd(train))
+        _BASELINES[key] = {name: X[:, i] for i, name in enumerate(FEATURE_NAMES)}
+    return _BASELINES[key]
 
 
 class TimedModel:
@@ -402,4 +421,25 @@ class LiveSession:
         self.clock += timedelta(seconds=seconds)
 
     def drift(self) -> C.Drift:
-        raise NotImplementedError
+        """Population stability of the live features against the training features (PSI)."""
+        n_live = len(self._live_features)
+        train = self.root / NSL_TRAIN
+        reason = None
+        if self.profile.info.id not in NSL_PROFILES:
+            reason = ("Drift is measured against KDDTrain+, so it is only shown for the NSL-KDD "
+                      "models.")
+        elif not train.is_file():
+            reason = f"{NSL_TRAIN} is missing. Run: python scripts/download_data.py"
+        elif not n_live:
+            reason = "No flows have been replayed yet."
+        if reason is not None:
+            return C.Drift(available=False, reason=reason, scores={},
+                           threshold=PSI_DRIFT_THRESHOLD, breached=False, n_live=n_live)
+        baseline = _training_features(train)
+        live = {name: np.array([f[name] for f in self._live_features], dtype=float)
+                for name in FEATURE_NAMES}
+        scores = {name: float(v) for name, v in per_feature_drift(baseline, live).items()}
+        return C.Drift(available=True, reason=None, scores=scores,
+                       threshold=PSI_DRIFT_THRESHOLD,
+                       breached=any(v > PSI_DRIFT_THRESHOLD for v in scores.values()),
+                       n_live=n_live)
