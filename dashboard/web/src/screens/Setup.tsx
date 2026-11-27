@@ -184,7 +184,7 @@ export function Setup() {
           <button type="button" role="radio" className="choice" data-testid="mode-benchmark"
             aria-checked={selection.mode === "benchmark"} onClick={() => select({ mode: "benchmark" })}>
             <b>Reproduce the benchmark</b>
-            <span>Score every row with the repository&apos;s own evaluation steps and compare the result with the committed file.</span>
+            <span>Score every row with the repository&apos;s own evaluation steps; where a committed result exists, compare with it.</span>
           </button>
           <button type="button" role="radio" className="choice" data-testid="mode-live"
             aria-checked={selection.mode === "live"} onClick={() => select({ mode: "live" })}>

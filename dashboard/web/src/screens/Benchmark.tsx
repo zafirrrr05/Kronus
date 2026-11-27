@@ -24,7 +24,7 @@ export function Benchmark() {
           <h2>Reproducing the published result, item by item</h2>
           <p>
             The same models and the same evaluation steps the repository used. Each score lands on its histogram as it is
-            revealed, and at the end the confusion matrix is compared with the committed file.
+            revealed. When every item is scored, the confusion matrix is compared with the committed file if one exists for this dataset and these models.
           </p>
           <p className="caveatline" data-testid="run-caveats">
             {started.caveats.join(" ")}

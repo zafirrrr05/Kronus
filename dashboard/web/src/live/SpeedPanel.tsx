@@ -60,7 +60,7 @@ export function SpeedPanel() {
                     </span>
                   ))}
                   <span className="muted" style={{ gridColumn: "1 / -1" }}>
-                    Threshold {drift.threshold}, last {num(drift.n_live)} flows. Scenario order is not the training distribution.
+                    Threshold {drift.threshold}, last {num(drift.n_live)} flows. The live replay order differs from how the training data was replayed, so some drift is expected.
                   </span>
                 </div>
               ) : (
