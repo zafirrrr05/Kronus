@@ -17,6 +17,7 @@ from pathlib import Path
 from dashboard.server import contract as C
 from dashboard.server.benchmark import BenchmarkRun
 from dashboard.server.datasets import LoadedDataset
+from dashboard.server.live import LiveSession
 from dashboard.server.metrics import RunningTally
 from dashboard.server.profiles import LoadedProfile
 
@@ -24,6 +25,9 @@ log = logging.getLogger("dashboard.runner")
 
 ENDED = ("finished", "stopped", "error")
 START_WAIT_SECONDS = 15.0     # how long a command waits for the session to start
+TICK_INTERVAL = 0.1           # live ticks are sent at most 10 times a second
+MAX_CATCH_UP = 0.5            # the pacing never bursts more than this to catch up
+IDLE_CLOCK_SECONDS = 1.0      # after the stream ends, the replay clock moves once a second
 BENCH_INTERVAL = 0.1          # seconds between benchmark reveal ticks
 BENCH_FULL_SECONDS = 20.0     # at speed 1.0 everything is revealed in about this long
 
@@ -111,7 +115,78 @@ class Run:
             self._started.set()
 
     async def _run(self) -> None:
-        await self._run_benchmark()
+        if self.mode == "benchmark":
+            await self._run_benchmark()
+        else:
+            await self._run_live()
+
+    # --- live -------------------------------------------------------------------------
+
+    async def _run_live(self) -> None:
+        session = LiveSession(self.dataset, self.profile, self.run_id, self.stream_order,
+                              self.db_path, self.emit, opa_binary=self.opa_binary,
+                              root=self.root)
+        self.emit("run_started", C.RunStarted(
+            mode="live", dataset=self.dataset.info, profile=self.profile.info,
+            stream_order=session.stream_order, total_events=session.total,
+            caveats=self.caveats))
+        await session.start()
+        session.lock = self.lock
+        self.session = session
+        self.set_state("running")
+        self._started.set()
+        await self._live_stream(session)
+        if self._stop_requested:
+            await self._stop()
+            return
+        async with self.lock:
+            await session.finish()
+            self.set_state("idle")
+        await self._idle(session)
+        await self._stop()
+
+    async def _live_stream(self, session: LiveSession) -> None:
+        """Steps through the stream at `speed` events per second until it ends or stops."""
+        due = self.loop.time()
+        last_tick = due
+        while not self._stop_requested:
+            now = self.loop.time()
+            if self.state != "running":
+                due = now
+                await asyncio.sleep(0.02)
+                continue
+            if now < due:
+                await asyncio.sleep(min(due - now, 0.05))
+                continue
+            async with self.lock:
+                if self.state != "running":
+                    continue
+                kind = await self._step_event(session)
+                if kind is None:
+                    break
+                due = max(due + 1.0 / self.speed, now - MAX_CATCH_UP)
+                if now - last_tick >= TICK_INTERVAL:
+                    self.emit("tick", session.tick())
+                    last_tick = now
+
+    async def _step_event(self, session: LiveSession) -> str | None:
+        """Steps until one event was replayed (chapter markers are passed in the same turn)."""
+        while True:
+            kind = await session.step_one()
+            if kind != "chapter":
+                return kind
+
+    async def _idle(self, session: LiveSession) -> None:
+        """The stream has ended but the session stays usable. Move the replay clock with real
+        time, so block timers keep counting down on screen."""
+        last = self.loop.time()
+        while not self._stop_requested:
+            await asyncio.sleep(IDLE_CLOCK_SECONDS)
+            now = self.loop.time()
+            async with self.lock:
+                session.advance_clock(now - last)
+                self.emit("tick", session.tick())
+            last = now
 
     # --- benchmark --------------------------------------------------------------------
 
@@ -181,7 +256,30 @@ class Run:
             caveats=self.caveats)
 
     async def _stop(self) -> None:
-        raise NotImplementedError
+        """Final report first, then close the session; the run then ends."""
+        async with self.lock:
+            if isinstance(self.session, LiveSession):
+                self.emit("tick", self.session.tick())
+                self.report = await self._live_report("stopped")
+                summary = {"processed": self.session.processed,
+                           "windows": self.session.windows,
+                           "actions": dict(self.session.actions)}
+            else:
+                self.report = self._bench_report("stopped") if self.session else None
+                summary = {"revealed": sum(getattr(self, "_bench_revealed", {}).values())}
+            self.emit("run_finished", C.RunFinished(state="stopped", summary=summary))
+            await self._close_session()
+            self.set_state("stopped")
+
+    async def _live_report(self, state: str) -> C.RunReport:
+        session: LiveSession = self.session
+        tick = session.tick_snapshot([])
+        return C.RunReport(
+            run_id=self.run_id, mode="live", state=state, dataset=self.dataset.info,
+            profile=self.profile.info, processed=tick.processed, bouncer=tick.bouncer,
+            detective=tick.detective, actions=tick.actions, latency=tick.latency,
+            log_entries=tick.log_entries, chain=await session.verify(), bench=[],
+            caveats=self.caveats)
 
     async def _close_session(self) -> None:
         close = getattr(self.session, "close", None)

@@ -72,7 +72,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P6.2 evidence: lane statuses, hosts and notes
 - [x] P6.3 `runner.py`: Run, envelope buffer, states, thread and loop
 - [x] P6.4 benchmark loop with speed and stepping
-- [ ] P6.5 live loop: pacing, ticks, pause, step, idle clock, stop
+- [x] P6.5 live loop: pacing, ticks, pause, step, idle clock, stop
 - [ ] P6.6 commands, call() under the step lock, cached report
 - [ ] P6.7 `app.py`: create_app, state, bundled datasets, health, catalog
 - [ ] P6.8 uploads: sanitised names, limits, errors
