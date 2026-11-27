@@ -156,7 +156,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P11.11 ScoresPanel
 - [x] P11.12 BreakerPanel: cells and block list
 - [x] P11.13 SpeedPanel and drift
-- [ ] P11.14 ChainRibbon rows and log count
+- [x] P11.14 ChainRibbon rows and log count
 - [ ] P11.15 Screenshots at both sizes; fix overflow
 - [ ] P11.16 All web checks
 - [ ] P11.gate

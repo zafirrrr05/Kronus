@@ -246,3 +246,7 @@ button.choice[aria-checked="true"] { background: var(--raised); }
 .progress .bar i { display: block; height: 100%; background: var(--ink-2); }
 .progress b { color: var(--ink); }
 .shapnote { font-size: var(--t-1); color: var(--ink-2); }
+.blocklist { overflow: auto; min-height: 0; }
+.speedlist { display: flex; flex-direction: column; gap: 2px; overflow: auto; min-height: 0; }
+.drift { margin-top: var(--s2); }
+.drift .over, .lat b.over { color: var(--review); }

@@ -1,5 +1,11 @@
 import { EmptyState } from "../components/EmptyState";
+import { BreakerPanel } from "../live/BreakerPanel";
+import { ChainRibbon } from "../live/ChainRibbon";
 import { ChapterStrip } from "../live/ChapterStrip";
+import { GraphPanel } from "../live/GraphPanel";
+import { Inspector } from "../live/Inspector";
+import { ScoresPanel } from "../live/ScoresPanel";
+import { SpeedPanel } from "../live/SpeedPanel";
 import { StageView } from "../live/StageView";
 import { useApp } from "../store/app";
 
@@ -18,15 +24,15 @@ export function Live() {
       <div className="middle">
         <div className="stagewrap">
           <StageView />
-          <div className="chain" />
+          <ChainRibbon />
         </div>
-        <aside className="inspector" data-testid="inspector" />
+        <Inspector />
       </div>
       <div className="bottom">
-        <section className="panel" />
-        <section className="panel" />
-        <section className="panel" />
-        <section className="panel" />
+        <GraphPanel />
+        <ScoresPanel />
+        <BreakerPanel />
+        <SpeedPanel />
       </div>
     </section>
   );
