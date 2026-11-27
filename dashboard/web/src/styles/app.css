@@ -252,3 +252,8 @@ button.choice[aria-checked="true"] { background: var(--raised); }
 .drift .over, .lat b.over { color: var(--review); }
 .honeyrow { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
 .drawer[hidden] { display: flex; }
+.dotplot { overflow: auto; }
+.dotplot .row { min-height: 0; padding: 2px 0; }
+.dotplot details summary { font-size: var(--t-1); cursor: pointer; }
+.dotplot .notes { position: absolute; z-index: 5; max-width: 60ch; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: var(--s3); font-size: var(--t-1); color: var(--ink-2); display: flex; flex-direction: column; gap: var(--s2); }
+.axis01:focus-visible { outline: 2px solid var(--ink); }
