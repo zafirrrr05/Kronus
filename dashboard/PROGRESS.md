@@ -132,7 +132,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P10.6 flow particles with trails and deterministic jitter
 - [x] P10.7 graph window slots and the copy of each flow
 - [x] P10.8 window verdict token
-- [ ] P10.9 honeypot lane and token
+- [x] P10.9 honeypot lane and token
 - [ ] P10.10 StageView: canvas lifecycle, animation loop, feeding flows from the store
 - [ ] P10.11 DOM outcome counts minus in-flight
 - [ ] P10.12 catch-up rules, particle cap, reduced motion

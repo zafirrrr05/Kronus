@@ -5,7 +5,7 @@ import type { Decoy, FlowMark, GraphWindow } from "../contract";
 import { outcomeOf } from "../lib/outcome";
 import { tokens } from "../lib/theme";
 import type { Outcome } from "../store/types";
-import { clamp01, ease, fyOf, geo, jitter, lerp, rowOf, ROWS, T_END, T_GATE, T_RULER, TOKEN_ARRIVE, WIN_LIFE, WINDOW_SLOTS, yFrac, yOf, type Geo } from "./geometry";
+import { clamp01, DECOY_LIFE, ease, fyOf, geo, jitter, lerp, rowOf, ROWS, T_END, T_GATE, T_RULER, TOKEN_ARRIVE, WIN_LIFE, WINDOW_SLOTS, yFrac, yOf, type Geo } from "./geometry";
 
 const THEME = ["ink", "ink-2", "ink-3", "line", "line-strong", "surface", "raised", "fast", "graph", "decoy",
   "block", "throttle", "review", "logged", "exempt", "font", "mono"] as const;
@@ -320,6 +320,18 @@ export class Stage {
     for (const q of this.windows) this.drawToken(G, now - q.born, b.x + b.w, b.y + b.h / 2, q.out, this.c.graph, false);
   }
 
+  /** Honeypot lane: sessions skip both models but not the policy. */
+  private drawDecoys(G: Geo, fs: number, now: number): void {
+    const c = this.c;
+    this.line(G.x0 + 150, G.yD, G.xG, G.yD, c.decoy, 2, [2, 7]);
+    this.text("Honeypot", G.x0, G.yD + 5, { size: fs + 2, weight: 700, color: c.decoy });
+    this.text("skips both models, not the policy", G.xG - 12, G.yD - 7, { size: fs - 2, align: "right" });
+    let keep = 0;
+    for (const q of this.decoys) if (now - q.born < DECOY_LIFE) this.decoys[keep++] = q;
+    this.decoys.length = keep;
+    for (const q of this.decoys) this.drawToken(G, now - q.born, G.x0 + 150, G.yD, q.out, c.decoy, true);
+  }
+
   // --- frame ---------------------------------------------------------------------------
 
   draw(now: number): void {
@@ -333,6 +345,7 @@ export class Stage {
     this.drawFlows(G, now);
     this.drawWindowBox(G, fs, now);
     this.drawWindowTokens(G, now);
+    this.drawDecoys(G, fs, now);
     void now;
   }
 
