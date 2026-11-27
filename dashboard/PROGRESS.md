@@ -10,7 +10,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P1.5 preflight: OPA found and runnable
 - [x] P1.6 preflight: model files, data files, web build, each with a fix command
 - [x] P1.7 `server/__main__.py`: arguments and `--check` (import the app lazily)
-- [ ] P1.8 `__main__`: run uvicorn when not checking
+- [x] P1.8 `__main__`: run uvicorn when not checking
 - [ ] P1.9 Read `contract.py` end to end and write what each stream type is for in `dashboard/progress/NOTES.md`
 - [ ] P1.gate
 

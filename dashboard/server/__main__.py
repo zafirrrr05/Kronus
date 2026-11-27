@@ -38,6 +38,17 @@ def main(argv: list[str] | None = None) -> int:
     ready = print_checks()
     if args.check:
         return 0 if ready else 1
+    if not ready:
+        print("Some checks failed (see the fix lines above). The Set up screen lists them too.")
+
+    # Imported here so that --check works on a machine where the app cannot load yet.
+    import uvicorn
+
+    from dashboard.server.app import create_app
+
+    print(f"KRONUS dashboard: http://{args.host}:{args.port}")
+    uvicorn.run(create_app(REPO_ROOT), host=args.host, port=args.port, log_level="info",
+                timeout_graceful_shutdown=3)
     return 0
 
 
