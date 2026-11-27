@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import uuid
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -12,10 +14,17 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
 from dashboard.server import contract as C
+from dashboard.server.benchmark import LANES, BenchmarkRun
 from dashboard.server.datasets import DatasetError, LoadedDataset, load_dataset
-from dashboard.server.paths import REPO_ROOT
+from dashboard.server.paths import REPO_ROOT, opa_binary
 from dashboard.server.preflight import run_preflight
-from dashboard.server.profiles import LoadedProfile, discover_profiles, load_profile
+from dashboard.server.profiles import (
+    LoadedProfile,
+    discover_profiles,
+    load_profile,
+    run_caveats,
+)
+from dashboard.server.runner import DEFAULT_SPEED, SPEED_RANGE, Run
 
 log = logging.getLogger("dashboard.app")
 
@@ -24,6 +33,7 @@ NSL_TEST_NAME = "NSL-KDD test set (KDDTest+)"
 NSL_TEST_FILE = "data/real/KDDTest+.txt"
 DATASET_SUFFIXES = (".csv", ".txt")
 MAX_UPLOAD_BYTES = 600 * 1024 * 1024
+KEEP_RUNS = 4
 
 
 def safe_filename(raw: str) -> str:
@@ -53,6 +63,8 @@ class AppState:
         self.lock = threading.Lock()
         self.datasets: dict[str, LoadedDataset] = {}
         self._profiles: dict[str, LoadedProfile] = {}
+        self.runs: OrderedDict[str, Run] = OrderedDict()
+        self.current: Run | None = None
 
     def scan_datasets(self) -> None:
         """Loads the bundled NSL-KDD test file and every file in data/dashboard/datasets.
@@ -81,6 +93,69 @@ class AppState:
             if profile_id not in self._profiles:
                 self._profiles[profile_id] = load_profile(profile_id, self.root)
             return self._profiles[profile_id]
+
+    def start_run(self, request: C.StartRun) -> Run:
+        """Validates the request, stops the current run, and starts the new one."""
+        with self.lock:
+            dataset = self.datasets.get(request.dataset_id)
+        if dataset is None:
+            raise HTTPException(404, f"Unknown dataset {request.dataset_id!r}.")
+        try:
+            profile = self.profile(request.profile_id)
+        except KeyError:
+            raise HTTPException(404, f"Unknown model profile {request.profile_id!r}.") from None
+        low, high = SPEED_RANGE[request.mode]
+        speed = DEFAULT_SPEED[request.mode] if request.speed is None else request.speed
+        if not low <= speed <= high:
+            raise HTTPException(422, f"Speed must be between {low:g} and {high:g}.")
+        if request.mode == "benchmark":
+            problem = self._benchmark_problem(dataset, profile)
+        else:
+            problem = None if profile.bouncer and profile.detective else (
+                "Live mode needs both the fast-lane and the graph-lane model.")
+        if problem:
+            raise HTTPException(422, problem)
+        opa = opa_binary(self.root)
+        if request.mode == "live" and opa is None:
+            raise HTTPException(503, "OPA is not installed, and every live decision goes "
+                                     "through it. See the Set up screen for the fix.")
+        if self.current is not None:
+            self.current.stop()
+        run_id = uuid.uuid4().hex[:12]
+        caveats = run_caveats(dataset.info, profile.info, request.mode, request.stream_order)
+        run = Run(run_id, request.mode, dataset, profile, caveats=caveats, speed=speed,
+                  stream_order=request.stream_order, seed=request.seed,
+                  db_path=self.data_dir / f"run-{run_id}.db", opa_binary=opa or "opa",
+                  root=self.root)
+        with self.lock:
+            self.runs[run_id] = run
+            self.current = run
+            while len(self.runs) > KEEP_RUNS:
+                _, old = self.runs.popitem(last=False)
+                old.stop()
+                self._remove_db(old)
+        run.start()
+        return run
+
+    def _benchmark_problem(self, dataset: LoadedDataset, profile: LoadedProfile) -> str | None:
+        if not dataset.info.labelled:
+            return "This file has no labels, so it cannot be benchmarked."
+        bench = BenchmarkRun(dataset, profile, root=self.root)
+        if bench.lanes():
+            return None
+        return " ".join(p for p in (bench.lane_problem(lane) for lane in LANES) if p)
+
+    def _remove_db(self, run: Run) -> None:
+        if run.db_path is not None:
+            for suffix in ("", "-wal", "-shm"):
+                Path(f"{run.db_path}{suffix}").unlink(missing_ok=True)
+
+    def run(self, run_id: str) -> Run:
+        with self.lock:
+            run = self.runs.get(run_id)
+        if run is None:
+            raise HTTPException(404, f"Unknown run {run_id!r}. Start a run from Set up.")
+        return run
 
     def catalog(self) -> C.Catalog:
         with self.lock:
@@ -112,24 +187,36 @@ def create_app(repo_root: Path | None = None, data_dir: Path | None = None) -> F
     async def upload(request: Request, filename: str = "upload.csv") -> C.DatasetInfo:
         name = safe_filename(filename)
         target = state.uploads / name
+        # Written under a temporary name first, so a bad upload never replaces a good file.
+        part = state.uploads / f".{name}.part"
         size = 0
         try:
-            with open(target, "wb") as out:
+            with open(part, "wb") as out:
                 async for chunk in request.stream():
                     size += len(chunk)
                     if size > MAX_UPLOAD_BYTES:
                         raise HTTPException(413, "The file is larger than 600 MB.")
                     out.write(chunk)
             dataset_id = f"file-{slug(name)}"
-            dataset = await run_in_threadpool(load_dataset, target, dataset_id, name)
+            dataset = await run_in_threadpool(load_dataset, part, dataset_id, name)
+            part.replace(target)
         except DatasetError as exc:
-            target.unlink(missing_ok=True)
+            part.unlink(missing_ok=True)
             raise HTTPException(400, str(exc)) from exc
         except BaseException:
-            target.unlink(missing_ok=True)
+            part.unlink(missing_ok=True)
             raise
         with state.lock:
             state.datasets[dataset.info.id] = dataset
         return dataset.info
+
+    @app.post("/api/runs", response_model=C.RunCreated)
+    def create_run(request: C.StartRun) -> C.RunCreated:
+        return C.RunCreated(run_id=state.start_run(request).run_id)
+
+    @app.get("/api/runs/{run_id}/events", response_model=C.EventsPage)
+    def events(run_id: str, after: int = 0) -> C.EventsPage:
+        found, last, run_state = state.run(run_id).events_after(after)
+        return C.EventsPage(events=found, last_seq=last, state=run_state)
 
     return app
