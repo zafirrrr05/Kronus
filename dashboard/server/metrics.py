@@ -19,3 +19,25 @@ def make_tally(tp: int = 0, fp: int = 0, tn: int = 0, fn: int = 0,
         f1=_ratio(2 * tp, 2 * tp + fp + fn),
         accuracy=_ratio(tp + tn, tp + fp + tn + fn),
     )
+
+
+class RunningTally:
+    """Counts predictions one at a time. Items with no ground truth are counted as excluded."""
+
+    def __init__(self) -> None:
+        self.tp = self.fp = self.tn = self.fn = self.excluded = 0
+
+    def add(self, truth: bool | None, predicted: bool) -> None:
+        if truth is None:
+            self.excluded += 1
+        elif truth and predicted:
+            self.tp += 1
+        elif truth:
+            self.fn += 1
+        elif predicted:
+            self.fp += 1
+        else:
+            self.tn += 1
+
+    def tally(self) -> C.Tally:
+        return make_tally(self.tp, self.fp, self.tn, self.fn, self.excluded)
