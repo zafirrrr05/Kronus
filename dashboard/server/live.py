@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import shutil
 import sqlite3
 import tempfile
 import time
@@ -188,6 +189,7 @@ class LiveSession:
         self.total = sum(1 for step in self.steps if step.kind == "event")
         self.processed = 0
         self.sys: KronusSystem | None = None
+        self.graph: RecordingGraphBuilder | None = None
         self.engine: ResponseEngine | None = None
         self.explainer: LLMExplainer | None = None
         self.logbook: SQLiteLogbookStore | None = None
@@ -453,22 +455,32 @@ class LiveSession:
         policy, exactly as the pipeline's flush does), writes the explanations, and reports."""
         if self.finished:
             return
+        if self.sys is None:
+            raise RuntimeError("The live session has not been started.")
         self.finished = True
         self._position = len(self.steps)
         self._wall_end = time.monotonic()
         if self.processed:
             verdict = self.sys.flush_graph_window(self.clock)
             if verdict is not None:
+                # Never sent to the policy, so there is no target; show the first evidence
+                # host if the model named one, else nothing.
                 nodes = verdict.evidence.node_ids
-                snapshot, members = self.graph.last
-                target = nodes[0] if nodes else members[-1].source_ip
-                self._window(verdict, None, target)
+                self._window(verdict, None, nodes[0] if nodes else "")
         await self.sys.drain_explanation_jobs()
+        await self.warm_drift_baseline()
         self.emit("tick", self.tick())
         self.emit("drift", self.drift())
         self.emit("run_finished", C.RunFinished(state="idle", summary={
             "processed": self.processed, "windows": self.windows,
             "actions": dict(self.actions)}))
+
+    async def warm_drift_baseline(self) -> None:
+        """Builds the KDDTrain+ feature baseline in a worker thread, so the event loop (and
+        any SSH session or HTTP command) is not blocked for the seconds it takes."""
+        train = self.root / NSL_TRAIN
+        if self.profile.info.id in NSL_PROFILES and train.is_file():
+            await asyncio.to_thread(_training_features, train)
 
     def advance_clock(self, seconds: float) -> None:
         """Moves the replay clock on after the stream ended, so block timers keep counting."""
@@ -568,7 +580,7 @@ class LiveSession:
         self.emit("decoy", C.Decoy(
             origin=origin, source_ip=session.source_ip,
             credentials=list(session.credentials_tried), commands=list(session.commands_typed),
-            verdict_id=decision.verdict_id, confidence=1.0,
+            verdict_id=decision.verdict_id, confidence=float(verdict.confidence),
             decision=decision_info(decision, session.source_ip), latency_ms=took_ms))
         self.emit("tick", self.tick())
 
@@ -588,7 +600,6 @@ class LiveSession:
 
     def _ssh_session_done(self, session: DecoySession) -> None:
         """Called by the decoy server, on this loop, when an SSH connection closes."""
-        self._honey_sessions += 1
         task = asyncio.get_running_loop().create_task(self._record_ssh(session))
         self._honey_tasks.add(task)
         task.add_done_callback(self._honey_tasks.discard)
@@ -603,6 +614,7 @@ class LiveSession:
                     await self.decoy(request, origin="ssh", session=session)
             else:
                 await self.decoy(request, origin="ssh", session=session)
+            self._honey_sessions += 1
         except Exception:
             log.exception("Could not record the SSH honeypot session from %s",
                           session.source_ip)
@@ -637,14 +649,15 @@ class LiveSession:
         """Shows what tampering looks like without touching the real log: copies the
         database, edits the action of the first policy decision in the copy, verifies it."""
         folder = Path(tempfile.mkdtemp(prefix="kronus-tamper-"))
-        copy_path = folder / "copy.db"
-        target = sqlite3.connect(str(copy_path))
+        copy: SQLiteLogbookStore | None = None
         try:
-            self.logbook._conn.backup(target)
-        finally:
-            target.close()
-        copy = SQLiteLogbookStore(copy_path)
-        try:
+            copy_path = folder / "copy.db"
+            target = sqlite3.connect(str(copy_path))
+            try:
+                self.logbook._conn.backup(target)
+            finally:
+                target.close()
+            copy = SQLiteLogbookStore(copy_path)
             entries = await copy.read_all()
             intact_before, _ = verify_chain_integrity(entries)
             index, entry = next(
@@ -658,10 +671,9 @@ class LiveSession:
             await copy._tamper_for_testing(entry.entry_id, {**entry.payload, "action": after})
             intact_after, broken = await copy.verify_chain()
         finally:
-            copy.close()
-            for leftover in folder.iterdir():
-                leftover.unlink()
-            folder.rmdir()
+            if copy is not None:
+                copy.close()
+            shutil.rmtree(folder, ignore_errors=True)
         return C.TamperResult(entry_index=index, field="action", before=before, after=after,
                               intact_before=intact_before, intact_after=intact_after,
                               broken_at_index=broken, operated_on_copy=True)
