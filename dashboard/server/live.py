@@ -28,15 +28,9 @@ from dashboard.server.metrics import RunningTally
 from dashboard.server.paths import REPO_ROOT
 from dashboard.server.profiles import LoadedProfile
 from dashboard.server.scenario import T0, build_stream
-from libs.constants import AttributionMethod, AuditEntryType, Label, Tier
+from libs.constants import AuditEntryType, Label
 from libs.event_bus import InMemoryEventBus
-from libs.schemas import (
-    DetectionVerdict,
-    GraphSnapshot,
-    PolicyDecision,
-    TelemetryEvent,
-    VerdictEvidence,
-)
+from libs.schemas import DetectionVerdict, GraphSnapshot, PolicyDecision, TelemetryEvent
 from pipeline.kronus_system import KronusSystem
 from services.bouncer.features import FEATURE_NAMES
 from services.bouncer.train import build_feature_matrix
@@ -203,6 +197,7 @@ class LiveSession:
         self._honey_port: int | None = None
         self._honey_sessions = 0
         self._honey_tasks: set[asyncio.Task] = set()
+        self._decoy_verdicts: dict[str, DetectionVerdict] = {}
         self.windows = 0
         self.windows_mixed = 0
         self.detective_tally = RunningTally()
@@ -254,6 +249,9 @@ class LiveSession:
             return features
 
         self.sys._featurizer.features_for = capturing_features_for
+        # The decoy pipeline hands its verdict to this callback (a no-op in KronusSystem);
+        # keeping it lets the inspector explain the real verdict object later.
+        self.sys._decoy_pipeline._on_verdict = self._keep_decoy_verdict
         self.graph = RecordingGraphBuilder()
         self.sys._graph_builder = self.graph
         await self.sys.start()
@@ -516,6 +514,9 @@ class LiveSession:
         self.emit("tick", self.tick())
         return event
 
+    def _keep_decoy_verdict(self, verdict: DetectionVerdict) -> None:
+        self._decoy_verdicts[verdict.verdict_id] = verdict
+
     async def decoy(self, request: C.DecoyRequest, origin: str = "simulated",
                     session: DecoySession | None = None) -> None:
         """Sends a honeypot session down the decoy path: no model, straight to the policy."""
@@ -533,13 +534,7 @@ class LiveSession:
         self._count_action(decision)
         if _plain(decision.action) == "block":
             self._latency["decoy_to_block"].append(took_ms)
-        # The pipeline does not hand back the decoy verdict, so rebuild what it holds: the
-        # decoy verdict is fixed by construction (services/decoy/pipeline.py), and the
-        # decision carries its id.
-        verdict = DetectionVerdict(
-            verdict_id=decision.verdict_id, window_id=f"decoy-{decision.verdict_id}",
-            tier=Tier.DECOY, label=Label.DECOY_INTERACTION, confidence=1.0,
-            evidence=VerdictEvidence(attribution_method=AttributionMethod.HONEYPOT_INTERACTION))
+        verdict = self._decoy_verdicts.pop(decision.verdict_id)
         self._verdicts[decision.verdict_id] = VerdictRecord(
             "decoy", verdict, session.source_ip, decision)
         self.emit("decoy", C.Decoy(

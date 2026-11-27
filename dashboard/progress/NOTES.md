@@ -27,3 +27,11 @@ rises by one per message of a run. `data` validates against `PAYLOADS[type]`.
   means "not synthetic"; the hosts note still says the addresses are taken from the file.
 - P2: a profile counts as having the fast lane only when both `bouncer.json` and
   `calibration.json` exist, since `BouncerModel.load` needs both.
+- P5: the drift baseline (KDDTrain+ replayed through `build_feature_matrix`) takes about
+  13 s to build. It is cached per server process; the app warms it in the background at
+  start-up so the end of the first live run does not stall.
+- P5: `handle_decoy_session` does not return the decoy verdict. The session captures it
+  through the decoy pipeline's own `on_verdict` callback (a no-op in `KronusSystem`), so the
+  inspector explains the real verdict object.
+- P5: `ingest_to_block` is the wall time of the whole `ingest_event` call for flows whose
+  fast-lane decision was a block; `decoy_to_block` the same for honeypot sessions.
