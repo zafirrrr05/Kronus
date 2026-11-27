@@ -164,7 +164,7 @@ Tick a box in the same commit that finishes the step.
 ## P12: Actions: release, verify, tamper, honeypot, keyboard
 - [x] P12.1 Toast component (single element, polite live region)
 - [x] P12.2 Release button and released state
-- [ ] P12.3 Verify chain
+- [x] P12.3 Verify chain
 - [ ] P12.4 Tamper with a copy and broken block highlight
 - [ ] P12.5 HoneypotDrawer shell with open and close
 - [ ] P12.6 simulated attacker and terminal
