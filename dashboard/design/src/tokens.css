@@ -1,0 +1,67 @@
+/* KRONUS design tokens. Copy this file verbatim to web/src/styles/tokens.css.
+   Lane and ground-truth colours were checked with a colour-vision validator
+   (all pairs pass on --surface in both themes). Do not substitute hues. */
+:root {
+  --ground: #0a1120;
+  --surface: #101a2c;
+  --raised: #17233a;
+  --line: #243352;
+  --line-strong: #35496f;
+  --ink: #e8eef9;
+  --ink-2: #a3b3cf;
+  --ink-3: #6f82a6;
+
+  /* lanes: who is judging */
+  --fast: #1fa3c4;     /* Bouncer, the fast lane */
+  --graph: #7a68d6;    /* Detective, the graph lane */
+  --decoy: #d55181;    /* Decoy honeypot bypass */
+
+  /* outcomes: what the policy did. Always shown with a word, never colour alone */
+  --block: #e5484d;
+  --throttle: #f18a59;
+  --review: #fbb315;
+  --logged: #6f7f9e;
+  --exempt: #3987e5;
+  --good: #35b35a;
+
+  /* ground truth, benchmark histograms only */
+  --truth-attack: #d95926;
+  --truth-benign: #3987e5;
+
+  --font: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* type scale, 1.25 ratio; clamps keep 1366x768 and 1920x1080 both legible */
+  --t-1: clamp(12px, 0.68vw, 14px);
+  --t0: clamp(13px, 0.80vw, 16px);
+  --t1: clamp(15px, 0.98vw, 20px);
+  --t2: clamp(18px, 1.25vw, 25px);
+  --t3: clamp(24px, 1.75vw, 36px);
+  --t4: clamp(34px, 2.9vw, 58px);
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --radius: 6px;
+}
+
+/* Projector theme: toggled with the P key, for washed-out rooms. */
+:root[data-theme="projector"] {
+  --ground: #eef1f7;
+  --surface: #ffffff;
+  --raised: #f2f5fa;
+  --line: #d5ddea;
+  --line-strong: #aab7cf;
+  --ink: #0d1526;
+  --ink-2: #3a4a68;
+  --ink-3: #5d6d8c;
+  --fast: #0f7f9f;
+  --graph: #5b47bd;
+  --decoy: #b83268;
+  --block: #c42b30;
+  --throttle: #c45a1d;
+  --review: #9a6b00;
+  --logged: #5d6d8c;
+  --exempt: #2062b8;
+  --good: #137a30;
+  --truth-attack: #c2491b;
+  --truth-benign: #2062b8;
+}

@@ -1,0 +1,66 @@
+<div class="app">
+<header>
+  <span class="brand">KRONUS</span>
+  <nav aria-label="Screens">
+    <button data-screen="setup">Set up</button>
+    <button data-screen="bench">Benchmark</button>
+    <button data-screen="live">Live defense</button>
+    <button data-screen="evidence">Evidence</button>
+  </nav>
+  <div class="runinfo"><span id="run-name"></span><span class="muted">Design mockup replaying a recorded run</span></div>
+  <div class="controls">
+    <button class="btn" id="b-pause">Pause</button>
+    <button class="btn" id="b-step">Step</button>
+    <select class="btn" id="b-speed" aria-label="Replay speed"><option value="0.5">10 flows/s</option><option value="1" selected>20 flows/s</option><option value="2">40 flows/s</option></select>
+    <button class="btn" id="b-honey">Honeypot</button>
+    <button class="btn" id="b-theme" title="Projector theme (P)">Projector</button>
+  </div>
+</header>
+
+<main style="display:contents">
+<section class="screen" id="live">
+  <div class="chapters"><div class="track" id="track"></div><div class="caption" aria-live="polite"><b id="ch-title"></b><span id="ch-caption"></span></div></div>
+  <div class="middle">
+    <div class="stagewrap">
+      <div class="stage"><canvas id="stage" role="img" aria-label="Flows moving through the fast lane, graph lane and policy gate"></canvas></div>
+      <div class="chain"><span class="label"><b>Logbook</b> <span class="muted" id="log-count"></span></span><div class="blocks" id="blocks"></div>
+        <button class="btn" id="b-verify">Verify chain</button><button class="btn" id="b-tamper">Tamper with a copy</button></div>
+    </div>
+    <aside class="inspector" id="inspector"></aside>
+  </div>
+  <div class="bottom">
+    <section class="panel"><div class="panelhead"><h2>Graph window</h2><span class="muted" id="g-meta"></span></div>
+      <div class="graphbox"><div class="cv"><canvas id="graph" role="img" aria-label="Hosts and connections in the last two second window"></canvas></div><div class="graphside" id="g-side"></div></div></section>
+    <section class="panel"><div class="panelhead"><h2>Live scores</h2><span class="muted">against dataset labels</span></div><div class="scores" id="scores"></div></section>
+    <section class="panel"><div class="panelhead"><h2>Circuit breaker</h2><span class="soft" id="br-text"></span></div><div class="breaker" id="breaker"></div>
+      <div class="panelhead"><h3>Active blocks</h3><span class="muted">records only, no firewall change</span></div><ul class="blocklist" id="blocklist"></ul></section>
+    <section class="panel"><div class="panelhead"><h2>Speed</h2><span class="muted">p95 against README targets</span></div><div id="speed"></div></section>
+  </div>
+</section>
+
+<section class="screen" id="bench">
+  <div class="intro"><div><h2>Reproducing the published result, flow by flow</h2><p>The same models and the same evaluation steps the repository used. Each score lands on its histogram as it is revealed, and at the end the confusion matrix is compared with the committed file.</p></div><button class="btn" id="b-rebench">Replay</button></div>
+  <div class="lanes" id="lanes"></div>
+</section>
+
+<section class="screen" id="evidence">
+  <div class="intro"><div><h2>Eight experiments, including the ones that fell short</h2><p>F1 read directly from results/experiments. The line is the README target of 0.85 for external datasets.</p></div></div>
+  <div class="dotplot" id="dotplot"></div>
+  <div class="foot">The two lanes answer different questions on different units (flows and 2 s windows), so compare a lane with itself across datasets, not one lane with the other. "Hosts rebuilt using labels" means the loader used the attack category when inventing IP addresses.</div>
+</section>
+
+<section class="screen" id="setup">
+  <section><h2>1. Choose a capture</h2><div class="drop"><b>Drop a file here</b><span class="soft">NSL-KDD, CIC-IDS2017, UNSW-NB15, CSE-CIC-IDS2018, or a generic flow CSV</span></div><div id="datasets"></div></section>
+  <section><h2>2. Choose what to show</h2><div id="modes" role="radiogroup"></div><h3>Models</h3><div id="profiles"></div><h3>Read before you present</h3><div id="caveats" class="narrative" style="display:block"></div></section>
+  <section><h2>Machine check</h2><ul class="checks" id="checks"></ul><button class="btn primary start" id="b-start">Start live defense</button></section>
+</section>
+</main>
+</div>
+
+<aside class="drawer" id="drawer" aria-label="Honeypot">
+  <div class="panelhead" style="display:flex;justify-content:space-between"><h2>Honeypot</h2><button class="btn" id="b-close">Close</button></div>
+  <p class="soft">A fake SSH server. Nobody has a reason to log in, so any session is treated as hostile with confidence fixed at 100% by design.</p>
+  <button class="btn primary" id="b-sim">Send a simulated attacker</button>
+  <h3>Or attack it for real</h3><div class="cmdline">ssh root@127.0.0.1 -p 2222</div>
+  <div class="term" id="term"></div>
+</aside>

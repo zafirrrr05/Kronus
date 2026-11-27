@@ -1,0 +1,81 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "openrouter/deepseek/deepseek-v4-flash-0731",
+  "small_model": "openrouter/deepseek/deepseek-v4-flash-0731",
+  "instructions": ["dashboard/spec/RULES.md"],
+  "share": "disabled",
+  "autoupdate": false,
+  "compaction": { "auto": true, "tail_turns": 15 },
+  "provider": {
+    "openrouter": {
+      "models": {
+        "deepseek/deepseek-v4-flash-0731": {
+          "options": { "provider": { "require_parameters": true, "allow_fallbacks": true } }
+        },
+        "deepseek/deepseek-v4.1-flash-1017": {
+          "attachment": true,
+          "modalities": { "input": ["text", "image"], "output": ["text"] },
+          "options": { "provider": { "require_parameters": true, "allow_fallbacks": true } }
+        }
+      }
+    }
+  },
+  "agent": {
+    "build": {
+      "model": "openrouter/deepseek/deepseek-v4-flash-0731",
+      "variant": "high",
+      "temperature": 0.2
+    }
+  },
+  "permission": {
+    "edit": {
+      "*": "allow",
+      "dashboard/spec/*": "deny",
+      "dashboard/tests/*": "deny",
+      "dashboard/design/*": "deny",
+      "dashboard/scripts/*": "deny",
+      "dashboard/server/contract.py": "deny",
+      "dashboard/web/src/contract.ts": "deny",
+      "dashboard/web/src/store/types.ts": "deny",
+      "dashboard/web/src/fixtures/*": "deny",
+      "dashboard/web/src/acceptance/*": "deny",
+      "dashboard/web/e2e/*": "deny",
+      "dashboard/web/package.json": "deny",
+      "dashboard/web/package-lock.json": "deny",
+      "dashboard/web/vite.config.ts": "deny",
+      "dashboard/web/tsconfig.json": "deny",
+      "dashboard/web/eslint.config.js": "deny",
+      "dashboard/web/playwright.config.ts": "deny",
+      "dashboard/web/scripts/*": "deny",
+      ".opencode/*": "deny"
+    },
+    "bash": {
+      "*": "allow",
+      "git push*": "deny",
+      "git reset --hard*": "deny",
+      "git rebase*": "deny",
+      "git commit --amend*": "deny",
+      "git commit * --amend*": "deny",
+      "git commit --no-verify*": "deny",
+      "git commit * --no-verify*": "deny",
+      "git commit -n *": "deny",
+      "git clean*": "deny",
+      "git checkout .*": "deny",
+      "git checkout -- .": "deny",
+      "git restore .*": "deny",
+      "git branch -D*": "deny",
+      "git tag -d*": "deny",
+      "git config core.hooksPath*": "deny",
+      "git config --unset*": "deny",
+      "npm install*": "deny",
+      "npm i *": "deny",
+      "npm uninstall*": "deny",
+      "*guard.py*--reseal*": "deny",
+      "pip install*": "ask",
+      "sudo *": "deny",
+      "rm -rf*": "ask"
+    },
+    "webfetch": "deny",
+    "external_directory": "ask"
+  }
+}
