@@ -147,8 +147,8 @@ Tick a box in the same commit that finishes the step.
 - [x] P11.2 layout and local rings
 - [x] P11.3 topFanOut
 - [x] P11.4 `graph/draw.ts`
-- [ ] P11.5 GraphPanel: canvas, meta, probabilities, label truth
-- [ ] P11.6 GraphPanel: busiest host, tie warning, hover counts
+- [x] P11.5 GraphPanel: canvas, meta, probabilities, label truth
+- [x] P11.6 GraphPanel: busiest host, tie warning, hover counts
 - [ ] P11.7 Inspector: header, confidence meter, outcome chip
 - [ ] P11.8 Inspector: SHAP bars and plain names
 - [ ] P11.9 Inspector: narrative, ATT&CK, graph-lane variant
