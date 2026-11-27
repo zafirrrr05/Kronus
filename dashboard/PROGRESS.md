@@ -172,7 +172,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P12.8 honeypot sessions on the stage
 - [x] P12.9 useKeyboard: Space, →, P, H, Escape with the focus rules
 - [x] P12.10 Browser test
-- [ ] P12.gate
+- [x] P12.gate
 
 ## P13: Evidence screen
 - [ ] P13.1 rows with names and host provenance
