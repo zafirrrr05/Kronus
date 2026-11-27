@@ -60,6 +60,7 @@ NSL_TRAIN = "data/real/KDDTrain+.txt"
 NSL_PROFILES = ("registry", "experiments/repo_data")
 RATE_SECONDS = 3.0     # events per second is measured over this much recent wall time
 DECOY_PORT = 22
+HONEYPOT_CLOSE_SECONDS = 3.0
 DECOY_SESSION = timedelta(seconds=1.2)   # length given to a simulated session
 SUMMARY_KEYS = ("tier", "label", "action", "verdict_was")
 
@@ -123,6 +124,25 @@ class TimedModel:
 
     def __getattr__(self, name: str):
         return getattr(self._model, name)
+
+
+class TrackedDecoyServer(_DecoySSHServer):
+    """The repo's SSH decoy server, plus a record of open connections so that stopping the
+    honeypot can close them (closing the listener alone leaves idle shells open)."""
+
+    def __init__(self, on_session_complete, connections: set) -> None:
+        super().__init__(on_session_complete)
+        self._connections = connections
+        self._conn = None
+
+    def connection_made(self, conn) -> None:
+        super().connection_made(conn)
+        self._conn = conn
+        self._connections.add(conn)
+
+    def connection_lost(self, exc) -> None:
+        self._connections.discard(self._conn)
+        super().connection_lost(exc)
 
 
 class RecordingGraphBuilder(WindowedGraphBuilder):
@@ -198,6 +218,7 @@ class LiveSession:
         self._honey_sessions = 0
         self._honey_tasks: set[asyncio.Task] = set()
         self._decoy_verdicts: dict[str, DetectionVerdict] = {}
+        self._honey_connections: set = set()
         self.windows = 0
         self.windows_mixed = 0
         self.detective_tally = RunningTally()
@@ -552,7 +573,8 @@ class LiveSession:
         host = "0.0.0.0" if expose_on_lan else "127.0.0.1"
         host_key = asyncssh.generate_private_key("ssh-ed25519")
         self._honeypot = await asyncssh.create_server(
-            lambda: _DecoySSHServer(self._ssh_session_done), host=host, port=port,
+            lambda: TrackedDecoyServer(self._ssh_session_done, self._honey_connections),
+            host=host, port=port,
             server_host_keys=[host_key], process_factory=_handle_shell)
         self._honey_host, self._honey_port = host, port
         return self.honey_status()
@@ -587,7 +609,12 @@ class LiveSession:
     async def stop_honeypot(self) -> C.HoneypotStatus:
         if self._honeypot is not None:
             self._honeypot.close()
-            await self._honeypot.wait_closed()
+            for conn in list(self._honey_connections):
+                conn.close()
+            try:
+                await asyncio.wait_for(self._honeypot.wait_closed(), HONEYPOT_CLOSE_SECONDS)
+            except TimeoutError:
+                log.warning("The SSH honeypot did not close within %s s", HONEYPOT_CLOSE_SECONDS)
             self._honeypot = None
         return self.honey_status()
 
