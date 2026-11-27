@@ -4,7 +4,7 @@ Tick a box in the same commit that finishes the step.
 
 ## P1: Setup checks and server skeleton
 - [x] P1.1 Add `data/dashboard/` to the root `.gitignore`
-- [ ] P1.2 `dashboard/requirements.txt` containing `-r ../requirements-dev.txt`
+- [x] P1.2 `dashboard/requirements.txt` containing `-r ../requirements-dev.txt`
 - [ ] P1.3 `server/paths.py`: REPO_ROOT and opa_binary
 - [ ] P1.4 `server/preflight.py`: package check and the _check helper
 - [ ] P1.5 preflight: OPA found and runnable
