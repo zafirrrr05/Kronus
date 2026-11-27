@@ -193,7 +193,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P14.7 keyboard focus order, labels, canvas aria-labels
 - [x] P14.8 performance: no re-render per frame, stable memory over a full run
 - [x] P14.9 small-text and contrast pass using screenshots
-- [ ] P14.10 Browser tests
+- [x] P14.10 Browser tests
 - [ ] P14.gate
 
 ## P15: Rehearsal and release

@@ -57,3 +57,12 @@ rises by one per message of a run. `data` validates against `PAYLOADS[type]`.
 - P6 review (left as is): `KeyError` from a live action becomes 404 because the session
   raises `KeyError` for unknown verdicts and addresses (the acceptance tests require it);
   upload chunks are written synchronously, which is fine for a local single-user demo.
+- P14 (measured, Chromium 1920x1080, full NSL-KDD scenario at 200 flows/s): 61 fps
+  throughout, JS heap between 4 and 8 MB with no growth, 1700 of 1700 flows shown at idle.
+- P14: server restart tested in a browser: while the server is down the page shows
+  "Reconnecting to the server"; after the restart it says the run is gone and returns to
+  Set up instead of retrying for ever. A failing OPA (test double that fails `eval`) ends
+  the run with state `error` and the page shows the message and its hint.
+- Spec vs tokens: 05_DESIGN asks for 14 px minimum text at 1920 wide, but the frozen
+  token `--t-1` is clamp(12px, 0.68vw, 14px), which is 13 px at 1920. Text uses the tokens
+  (nothing below `--t-1`); the tokens are frozen, so the 13 px stays.
