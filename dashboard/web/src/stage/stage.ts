@@ -346,7 +346,6 @@ export class Stage {
     this.drawWindowBox(G, fs, now);
     this.drawWindowTokens(G, now);
     this.drawDecoys(G, fs, now);
-    void now;
   }
 
   get context(): CanvasRenderingContext2D {
