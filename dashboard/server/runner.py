@@ -69,28 +69,37 @@ class Run:
         self.loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._thread_main, name=f"run-{run_id}",
                                         daemon=True)
-        self.lock: asyncio.Lock | None = None          # created on the run loop
-        self._started: asyncio.Event | None = None
+        # asyncio primitives bind to the loop that first uses them: the run loop.
+        self.lock = asyncio.Lock()
+        self._started = asyncio.Event()
+        self._wake = asyncio.Event()
         self._stop_requested = False
 
     # --- message buffer -------------------------------------------------------------
 
-    def emit(self, kind: str, payload: C.Wire) -> None:
+    def emit(self, kind: str, payload: C.Wire, new_state: str | None = None) -> None:
         """Buffers one message. Payloads are validated against the contract and stored as
-        JSON-safe data, so what the browser receives is exactly what was checked here."""
+        JSON-safe data, so what the browser receives is exactly what was checked here.
+        `new_state` changes the run state in the same step, so a reader never sees an ended
+        state before the message that announces it."""
         data = C.PAYLOADS[kind].model_validate(payload.model_dump()).model_dump(mode="json")
         with self._events_lock:
             envelope = C.Envelope(seq=len(self._events) + 1, run_id=self.run_id, type=kind,
                                   data=data)
             self._events.append(envelope)
+            if new_state is not None:
+                self.state = new_state
 
     def events_after(self, after: int) -> tuple[list[C.Envelope], int, str]:
         with self._events_lock:
             return list(self._events[max(after, 0):]), len(self._events), self.state
 
     def set_state(self, state: str) -> None:
-        self.state = state
-        self.emit("run_state", C.RunState_(state=state, speed=self.speed))
+        self.emit("run_state", C.RunState_(state=state, speed=self.speed), new_state=state)
+
+    @property
+    def alive(self) -> bool:
+        return self._thread.is_alive()
 
     @property
     def ended(self) -> bool:
@@ -110,13 +119,11 @@ class Run:
             self.loop.close()
 
     async def _main(self) -> None:
-        self.lock = asyncio.Lock()
-        self._started = asyncio.Event()
-        self._wake = asyncio.Event()
         try:
             await self._run()
         except Exception as exc:
             log.exception("Run %s failed", self.run_id)
+            await self._error_report()
             self.emit("run_error", C.RunError(message=f"{type(exc).__name__}: {exc}",
                                               hint="See the server log."))
             self.set_state("error")
@@ -140,9 +147,9 @@ class Run:
             mode="live", dataset=self.dataset.info, profile=self.profile.info,
             stream_order=session.stream_order, total_events=session.total,
             caveats=self.caveats))
+        self.session = session
         await session.start()
         session.lock = self.lock
-        self.session = session
         self.set_state("running")
         self._started.set()
         await self._live_stream(session)
@@ -282,9 +289,11 @@ class Run:
                 summary = {"processed": self.session.processed,
                            "windows": self.session.windows,
                            "actions": dict(self.session.actions)}
-            else:
+            elif self.mode == "benchmark":
                 self.report = self._bench_report("stopped") if self.session else None
                 summary = {"revealed": sum(getattr(self, "_bench_revealed", {}).values())}
+            else:
+                summary = {"processed": 0}
             self.emit("run_finished", C.RunFinished(state="stopped", summary=summary))
             await self._close_session()
             self.set_state("stopped")
@@ -298,6 +307,16 @@ class Run:
             detective=tick.detective, actions=tick.actions, latency=tick.latency,
             log_entries=tick.log_entries, chain=await session.verify(), bench=[],
             caveats=self.caveats)
+
+    async def _error_report(self) -> None:
+        """Keeps what the run had reached, so the report still answers after a failure."""
+        try:
+            if isinstance(self.session, LiveSession) and self.session.logbook is not None:
+                self.report = await self._live_report("error")
+            elif isinstance(self.session, BenchmarkRun):
+                self.report = self._bench_report("error")
+        except Exception:
+            log.exception("Run %s: could not build the report after the failure", self.run_id)
 
     async def _close_session(self) -> None:
         close = getattr(self.session, "close", None)
@@ -317,7 +336,11 @@ class Run:
         if self.loop.is_closed() or not self._thread.is_alive():
             raise RunConflict("This run has ended.")
         future = asyncio.run_coroutine_threadsafe(factory(), self.loop)
-        return future.result(timeout)
+        try:
+            return future.result(timeout)
+        except TimeoutError:
+            future.cancel()
+            raise
 
     def call(self, action: Callable[[LiveSession], Awaitable], *, live_only: bool = True):
         """Runs `action(session)` between two steps, holding the step lock. A command that
@@ -347,6 +370,8 @@ class Run:
             # Answer only once the run has really stopped (report cached, session closed).
             self.submit(self._request_stop)
             self.join(STOP_WAIT_SECONDS)
+            if self._thread.is_alive():
+                raise TimeoutError(f"Run {self.run_id} did not stop within {STOP_WAIT_SECONDS} s")
             return self.state, self.speed
         return self.submit(lambda: self._control(action, value))
 

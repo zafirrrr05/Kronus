@@ -75,7 +75,7 @@ def answer(action):
 
 
 def slug(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", Path(name).stem.lower()).strip("-") or "upload"
+    return re.sub(r"[^a-z0-9]+", "-", Path(name).name.lower()).strip("-") or "upload"
 
 
 class AppState:
@@ -90,6 +90,7 @@ class AppState:
         self.datasets: dict[str, LoadedDataset] = {}
         self._profiles: dict[str, LoadedProfile] = {}
         self.runs: OrderedDict[str, Run] = OrderedDict()
+        self.start_lock = threading.Lock()
         self.current: Run | None = None
 
     def scan_datasets(self) -> None:
@@ -145,6 +146,12 @@ class AppState:
         if request.mode == "live" and opa is None:
             raise HTTPException(503, "OPA is not installed, and every live decision goes "
                                      "through it. See the Set up screen for the fix.")
+        with self.start_lock:
+            return self._start(request, dataset, profile, speed, opa)
+
+    def _start(self, request: C.StartRun, dataset: LoadedDataset, profile: LoadedProfile,
+               speed: float, opa: str | None) -> Run:
+        """Starts are serialised: a double click cannot leave two runs going."""
         if self.current is not None:
             self.current.stop()
         run_id = uuid.uuid4().hex[:12]
@@ -153,14 +160,17 @@ class AppState:
                   stream_order=request.stream_order, seed=request.seed,
                   db_path=self.data_dir / f"run-{run_id}.db", opa_binary=opa or "opa",
                   root=self.root)
+        evicted = []
         with self.lock:
             self.runs[run_id] = run
             self.current = run
             while len(self.runs) > KEEP_RUNS:
-                _, old = self.runs.popitem(last=False)
-                old.stop()
-                self._remove_db(old)
+                evicted.append(self.runs.popitem(last=False)[1])
         run.start()
+        for old in evicted:
+            old.stop()
+            if not old.alive:
+                self._remove_db(old)
         return run
 
     def _benchmark_problem(self, dataset: LoadedDataset, profile: LoadedProfile) -> str | None:
@@ -211,7 +221,7 @@ def create_app(repo_root: Path | None = None, data_dir: Path | None = None) -> F
         warm.start()
         yield
         if state.current is not None:
-            state.current.stop()
+            await run_in_threadpool(state.current.stop)
 
     app = FastAPI(title="KRONUS dashboard", lifespan=lifespan)
     app.state.dashboard = state
@@ -229,7 +239,7 @@ def create_app(repo_root: Path | None = None, data_dir: Path | None = None) -> F
         name = safe_filename(filename)
         target = state.uploads / name
         # Written under a temporary name first, so a bad upload never replaces a good file.
-        part = state.uploads / f".{name}.part"
+        part = state.uploads / f".{uuid.uuid4().hex}.part"
         size = 0
         try:
             with open(part, "wb") as out:
@@ -273,7 +283,7 @@ def create_app(repo_root: Path | None = None, data_dir: Path | None = None) -> F
                 found, last, _ = run.events_after(sent)
                 for envelope in found:
                     yield f"id: {envelope.seq}\ndata: {envelope.model_dump_json()}\n\n"
-                sent = last
+                sent = max(sent, last)
                 if run.ended and sent >= run.events_after(sent)[1]:
                     return
                 if await request.is_disconnected():

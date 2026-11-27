@@ -48,3 +48,12 @@ rises by one per message of a run. `data` validates against `PAYLOADS[type]`.
   run is over. A graph verdict the policy rejects (malformed input) would be emitted with
   `decision: null`, like the final flushed window; the pipeline only rejects malformed
   verdicts, which the models do not produce.
+- P6 review (independent reviewer, fixed): run state and its `run_state` message now change
+  together under the buffer lock (the stream could end before the final state); starts are
+  serialised (a double click left two runs going); evicted runs are stopped outside the
+  shared lock; a failed session start is still closed; timed-out commands are cancelled;
+  stop answers 504 if the run did not stop; a failed run keeps a report; unique temporary
+  upload names; `after` past the end no longer resends; `a.csv` and `a.txt` get different ids.
+- P6 review (left as is): `KeyError` from a live action becomes 404 because the session
+  raises `KeyError` for unknown verdicts and addresses (the acceptance tests require it);
+  upload chunks are written synchronously, which is fine for a local single-user demo.
