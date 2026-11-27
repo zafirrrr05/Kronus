@@ -188,7 +188,7 @@ Tick a box in the same commit that finishes the step.
 - [ ] P14.2 no document scroll at 1366×768: each screen, one commit per fix
 - [ ] P14.3 the same at 1920×1080
 - [ ] P14.4 reload mid-run restores everything
-- [ ] P14.5 server stopped and restarted: clear message, no crash
+- [x] P14.5 server stopped and restarted: clear message, no crash
 - [ ] P14.6 run_error surfaced with its hint
 - [ ] P14.7 keyboard focus order, labels, canvas aria-labels
 - [ ] P14.8 performance: no re-render per frame, stable memory over a full run

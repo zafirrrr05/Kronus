@@ -35,6 +35,14 @@ export const browserDeps: StreamDeps = {
   cancelLater: (handle) => window.clearTimeout(handle),
 };
 
+export interface ResumeCheck {
+  /** Resolves true when the server still knows the run, false when it does not; rejects
+      when the server cannot be reached (then the stream keeps retrying). */
+  exists(): Promise<boolean>;
+  /** The server no longer knows the run (for example it was restarted). */
+  onGone(): void;
+}
+
 export class RunStream {
   private source: EventSourceLike | null = null;
   private queue: StreamMessage[] = [];
@@ -48,6 +56,7 @@ export class RunStream {
     private readonly onBatch: (messages: StreamMessage[]) => void,
     private readonly onStatus: (status: ConnectionStatus) => void,
     private readonly deps: StreamDeps = browserDeps,
+    private readonly resume: ResumeCheck | null = null,
   ) {}
 
   /** Opens the stream from `after` (0 replays the whole run, which restores a reload). */
@@ -70,12 +79,39 @@ export class RunStream {
         this.onStatus("reconnecting");
         this.retryHandle = this.deps.later(() => {
           this.retryHandle = null;
-          if (!this.ended) this.open();
+          void this.retry();
         }, RECONNECT_MS);
       } else {
         this.onStatus("reconnecting"); // the browser is retrying on its own
       }
     };
+  }
+
+  /** Reopens after a loss: first asks whether the server still knows the run. */
+  private async retry(): Promise<void> {
+    if (this.ended) return;
+    if (!this.resume) {
+      this.open();
+      return;
+    }
+    let exists: boolean;
+    try {
+      exists = await this.resume.exists();
+    } catch {
+      // The server is not answering yet: try again shortly.
+      if (!this.ended) this.retryHandle = this.deps.later(() => {
+        this.retryHandle = null;
+        void this.retry();
+      }, RECONNECT_MS);
+      return;
+    }
+    if (this.ended) return;
+    if (exists) this.open();
+    else {
+      this.ended = true;
+      this.onStatus("closed");
+      this.resume.onGone();
+    }
   }
 
   private receive(raw: string): void {

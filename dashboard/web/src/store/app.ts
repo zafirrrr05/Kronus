@@ -2,8 +2,8 @@
    what is selected on Set up, and the small pieces of UI state. */
 import { create } from "zustand";
 import type { Mode, StreamMessage, StreamOrder } from "../contract";
-import { api } from "../api/client";
-import { RunStream, type ConnectionStatus } from "../api/stream";
+import { api, ApiError } from "../api/client";
+import { browserDeps, RunStream, type ConnectionStatus } from "../api/stream";
 import { initialState, reduce } from "./reduce";
 import type { RunViewState } from "./types";
 
@@ -113,6 +113,16 @@ export const useApp = create<AppStore>((set, get) => ({
       (status) => {
         if (stream === next) set({ connection: status });
       },
+      browserDeps,
+      {
+        exists: () => runExists(runId),
+        onGone: () => {
+          if (stream !== next) return;
+          get().forget();
+          get().setScreen("setup");
+          get().showToast("The server no longer knows that run (it was probably restarted). Start a new run from Set up.");
+        },
+      },
     );
     stream = next;
     next.start(0);
@@ -166,15 +176,31 @@ export const useApp = create<AppStore>((set, get) => ({
   },
 }));
 
+/** True if the server knows the run, false on 404; rejects when the server cannot be reached. */
+async function runExists(runId: string): Promise<boolean> {
+  try {
+    // An "after" past the end returns no events, only whether the run exists.
+    await api.events(runId, 2 ** 31);
+    return true;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return false;
+    throw e;
+  }
+}
+
 /** After a reload: reconnect the stored run if the server still knows it, else show Set up. */
 export async function restoreRun(): Promise<void> {
   const runId = storedRun();
   if (!runId) return;
+  let exists = false;
   try {
-    // An "after" past the end returns no events, only whether the run exists.
-    await api.events(runId, 2 ** 31);
-    useApp.getState().connect(runId);
+    exists = await runExists(runId);
   } catch {
+    useApp.getState().showToast("The dashboard server is not answering. Start it with: python -m dashboard.server");
+    return;
+  }
+  if (exists) useApp.getState().connect(runId);
+  else {
     useApp.getState().forget();
     useApp.getState().setScreen("setup");
   }
