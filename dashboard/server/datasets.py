@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import math
 import os
 import tempfile
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
 from dashboard.server import contract as C
 from libs.constants import DataOrigin, Label, Protocol
-from twin.nsl_kdd import NSLKDDRow
+from twin.cicids2017 import load_cicids2017
+from twin.cicids2018 import load_cicids2018
+from twin.nsl_kdd import NSLKDDRow, load_nsl_kdd
+from twin.unsw_nb15 import load_unsw_nb15
 
 NSL_TEST_SHA256 = "fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84"
 NSL_TRAIN_SHA256 = "1b86d2f957b33082081bba410fe129b475efebcc13c9014c3f447c8271aadf95"
@@ -239,6 +244,74 @@ def sample_by_label(path: Path, label_column: str, max_rows: int) -> Path | None
     return Path(name)
 
 
+LABEL_COLUMNS = {"cic_ids2017": "Label", "cicids2018": "Label", "unsw_nb15": "attack_cat",
+                 "kronus_csv": "label"}
+HOSTS = {
+    "nsl_kdd": ("reconstructed_label_informed",
+                "NSL-KDD has no IP addresses. twin/nsl_kdd.py rebuilds them, and uses the "
+                "attack category to decide which rows share a source host."),
+    "unsw_nb15": ("reconstructed_label_informed",
+                  "These UNSW-NB15 files have no IP addresses. twin/unsw_nb15.py rebuilds them "
+                  "using the attack category."),
+    "cicids2018": ("reconstructed",
+                   "These CSE-CIC-IDS2018 files have no source or destination addresses. "
+                   "twin/cicids2018.py rebuilds them."),
+    "cic_ids2017": ("real", "Source and destination addresses come from the capture itself."),
+    "kronus_csv": ("real", "Addresses are taken from your file as given."),
+}
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _read_rows(fmt: str, path: Path, max_rows: int) -> list:
+    """Calls the repository's loader for this format."""
+    if fmt == "nsl_kdd":
+        return load_nsl_kdd(path)
+    if fmt == "cic_ids2017":
+        return load_cicids2017(path)
+    if fmt == "cicids2018":
+        return load_cicids2018(path, sample_per_file=None, with_features=False)
+    if fmt == "unsw_nb15":
+        return load_unsw_nb15(path)
+    return load_kronus_csv(path, max_rows=max_rows + 1)
+
+
 def load_dataset(path: Path, dataset_id: str, name: str,
                  max_rows: int = 200_000) -> LoadedDataset:
-    raise NotImplementedError
+    """Loads a file through the repository's own loader and describes it honestly."""
+    path = Path(path)
+    fmt = detect_format(path)
+    sha = file_sha256(path)
+    sample = None
+    if fmt in LABEL_COLUMNS:
+        sample = sample_by_label(path, LABEL_COLUMNS[fmt], max_rows)
+    try:
+        rows = _read_rows(fmt, sample or path, max_rows)
+    except DatasetError:
+        raise
+    except Exception as exc:  # any loader failure is reported to the presenter as is
+        raise DatasetError(f"The {fmt} loader could not read {path.name}: {exc}") from exc
+    finally:
+        if sample is not None:
+            sample.unlink(missing_ok=True)
+    truncated = sample is not None
+    if len(rows) > max_rows:
+        rows, truncated = rows[:max_rows], True
+    if not rows:
+        raise DatasetError(f"{path.name} has no usable rows: every row was empty or had a "
+                           "label the loader does not know.")
+    categories = dict(Counter(row.category for row in rows))
+    hosts, provenance = HOSTS[fmt]
+    info = C.DatasetInfo(
+        id=dataset_id, name=name, format=fmt, rows=len(rows), truncated=truncated,
+        sha256=sha, categories=categories,
+        labelled=any(category != "unlabelled" for category in categories),
+        hosts=hosts, provenance=provenance, warnings=[],
+    )
+    return LoadedDataset(info=info, rows=rows)
