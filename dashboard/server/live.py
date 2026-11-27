@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sqlite3
+import tempfile
 import time
 from collections import Counter, deque
 from collections.abc import Callable
@@ -26,7 +28,7 @@ from dashboard.server.metrics import RunningTally
 from dashboard.server.paths import REPO_ROOT
 from dashboard.server.profiles import LoadedProfile
 from dashboard.server.scenario import T0, build_stream
-from libs.constants import AttributionMethod, Label, Tier
+from libs.constants import AttributionMethod, AuditEntryType, Label, Tier
 from libs.event_bus import InMemoryEventBus
 from libs.schemas import (
     DetectionVerdict,
@@ -44,6 +46,7 @@ from services.drift_watcher.retrainer import DriftWatcher
 from services.graph_builder.builder import WindowedGraphBuilder
 from services.llm_explainer.attck_kb import lookup_technique
 from services.llm_explainer.explainer import LLMExplainer
+from services.logbook.base import verify_chain_integrity
 from services.logbook.sqlite_store import SQLiteLogbookStore
 from services.response_engine.engine import ResponseEngine
 from services.response_engine.opa_client import PolicyClient
@@ -256,6 +259,10 @@ class LiveSession:
         await self.sys.start()
 
     async def close(self) -> None:
+        """Stops the honeypot, the pipeline and the logbook. Safe to call twice."""
+        await self.stop_honeypot()
+        if self._honey_tasks:
+            await asyncio.gather(*self._honey_tasks, return_exceptions=True)
         if self.sys is not None:
             await self.sys.stop()
             self.sys = None
@@ -588,3 +595,44 @@ class LiveSession:
             await self._honeypot.wait_closed()
             self._honeypot = None
         return self.honey_status()
+
+    async def verify(self) -> C.VerifyResult:
+        """Walks the whole hash chain of this run's log and recomputes every hash."""
+        started = time.perf_counter()
+        entries = await self.logbook.read_all()
+        ok, broken = verify_chain_integrity(entries)
+        return C.VerifyResult(intact=ok, broken_at_index=broken, entries=len(entries),
+                              took_ms=(time.perf_counter() - started) * 1000)
+
+    async def tamper(self) -> C.TamperResult:
+        """Shows what tampering looks like without touching the real log: copies the
+        database, edits the action of the first policy decision in the copy, verifies it."""
+        folder = Path(tempfile.mkdtemp(prefix="kronus-tamper-"))
+        copy_path = folder / "copy.db"
+        target = sqlite3.connect(str(copy_path))
+        try:
+            self.logbook._conn.backup(target)
+        finally:
+            target.close()
+        copy = SQLiteLogbookStore(copy_path)
+        try:
+            entries = await copy.read_all()
+            intact_before, _ = verify_chain_integrity(entries)
+            index, entry = next(
+                ((i, e) for i, e in enumerate(entries)
+                 if _plain(e.entry_type) == AuditEntryType.POLICY_DECISION.value
+                 and "action" in e.payload), (None, None))
+            if entry is None:
+                raise RuntimeError("The log has no policy decision to edit yet.")
+            before = _plain(entry.payload["action"])
+            after = "block" if before == "dry_run" else "dry_run"
+            await copy._tamper_for_testing(entry.entry_id, {**entry.payload, "action": after})
+            intact_after, broken = await copy.verify_chain()
+        finally:
+            copy.close()
+            for leftover in folder.iterdir():
+                leftover.unlink()
+            folder.rmdir()
+        return C.TamperResult(entry_index=index, field="action", before=before, after=after,
+                              intact_before=intact_before, intact_after=intact_after,
+                              broken_at_index=broken, operated_on_copy=True)
