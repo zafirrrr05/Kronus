@@ -165,7 +165,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P12.1 Toast component (single element, polite live region)
 - [x] P12.2 Release button and released state
 - [x] P12.3 Verify chain
-- [ ] P12.4 Tamper with a copy and broken block highlight
+- [x] P12.4 Tamper with a copy and broken block highlight
 - [ ] P12.5 HoneypotDrawer shell with open and close
 - [ ] P12.6 simulated attacker and terminal
 - [ ] P12.7 real SSH server controls, command, errors, LAN warning
