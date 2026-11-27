@@ -8,10 +8,11 @@ import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 
 from dashboard.server import contract as C
-from dashboard.server.datasets import LoadedDataset, load_dataset
+from dashboard.server.datasets import DatasetError, LoadedDataset, load_dataset
 from dashboard.server.paths import REPO_ROOT
 from dashboard.server.preflight import run_preflight
 from dashboard.server.profiles import LoadedProfile, discover_profiles, load_profile
@@ -22,6 +23,19 @@ NSL_TEST_ID = "nsl-kdd-test"
 NSL_TEST_NAME = "NSL-KDD test set (KDDTest+)"
 NSL_TEST_FILE = "data/real/KDDTest+.txt"
 DATASET_SUFFIXES = (".csv", ".txt")
+MAX_UPLOAD_BYTES = 600 * 1024 * 1024
+
+
+def safe_filename(raw: str) -> str:
+    """Only the last path part, only letters, digits and ._-, no leading dots, and a .csv or
+    .txt suffix, so an upload can never land outside the uploads folder."""
+    base = re.split(r"[\\/]", raw or "")[-1]
+    name = re.sub(r"[^A-Za-z0-9._-]", "", base).lstrip(".")
+    if not name:
+        name = "upload.csv"
+    if Path(name).suffix.lower() not in DATASET_SUFFIXES:
+        name += ".csv"
+    return name
 
 
 def slug(name: str) -> str:
@@ -93,5 +107,29 @@ def create_app(repo_root: Path | None = None, data_dir: Path | None = None) -> F
     @app.get("/api/catalog", response_model=C.Catalog)
     def catalog() -> C.Catalog:
         return state.catalog()
+
+    @app.post("/api/datasets", response_model=C.DatasetInfo)
+    async def upload(request: Request, filename: str = "upload.csv") -> C.DatasetInfo:
+        name = safe_filename(filename)
+        target = state.uploads / name
+        size = 0
+        try:
+            with open(target, "wb") as out:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > MAX_UPLOAD_BYTES:
+                        raise HTTPException(413, "The file is larger than 600 MB.")
+                    out.write(chunk)
+            dataset_id = f"file-{slug(name)}"
+            dataset = await run_in_threadpool(load_dataset, target, dataset_id, name)
+        except DatasetError as exc:
+            target.unlink(missing_ok=True)
+            raise HTTPException(400, str(exc)) from exc
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
+        with state.lock:
+            state.datasets[dataset.info.id] = dataset
+        return dataset.info
 
     return app
