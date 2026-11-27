@@ -8,14 +8,14 @@ per-session proxy objects and never modified.
 from __future__ import annotations
 
 import time
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from dashboard.server import contract as C
 from dashboard.server.datasets import DatasetError, LoadedDataset
-from dashboard.server.introspect import bouncer_explain
+from dashboard.server.introspect import bouncer_explain, detective_explain
 from dashboard.server.metrics import RunningTally
 from dashboard.server.paths import REPO_ROOT
 from dashboard.server.profiles import LoadedProfile
@@ -149,6 +149,10 @@ class LiveSession:
         self._verdicts: dict[str, VerdictRecord] = {}
         self._wall_start: float | None = None
         self._event_walls: deque[float] = deque()
+        self._members: dict[str, tuple[str, str]] = {}   # event id -> (category, chapter id)
+        self.windows = 0
+        self.windows_mixed = 0
+        self.detective_tally = RunningTally()
 
     async def start(self) -> None:
         self.logbook = SQLiteLogbookStore(self.db_path)
@@ -233,6 +237,7 @@ class LiveSession:
         wall = time.monotonic()
         if self._wall_start is None:
             self._wall_start = wall
+        self._members[event.event_id] = (row.category, self.chapter.id if self.chapter else "")
         started = time.perf_counter()
         outcome = await self.sys.ingest_event(event, now=step.ts)
         ingest_ms = (time.perf_counter() - started) * 1000
@@ -258,3 +263,47 @@ class LiveSession:
             label=_plain(verdict.label), action=_plain(decision.action),
             reason=_plain(decision.reason_codes[0])))
         self.processed += 1
+
+        graph_verdict = outcome.detective_verdict
+        if graph_verdict is not None:
+            # The pipeline targets the first evidence host, else the flow that closed the window.
+            nodes = graph_verdict.evidence.node_ids
+            target = nodes[0] if nodes else event.source_ip
+            graph_decision = _decision_for(outcome.decisions, graph_verdict)
+            if graph_decision is not None:
+                self._count_action(graph_decision)
+            self._window(graph_verdict, graph_decision, target)
+
+    def _window(self, verdict: DetectionVerdict, decision: PolicyDecision | None,
+                target: str) -> None:
+        """Reports a closed graph window: who talked to whom, what the labels inside it were,
+        what the graph lane said, and what the policy did (None for the final flushed one)."""
+        snapshot, members = self.graph.last
+        composition = Counter(self._members.pop(e.event_id)[0] for e in members[1:])
+        first_category, chapter_id = self._members.pop(members[0].event_id)
+        composition[first_category] += 1
+        kinds = set(composition)
+        if kinds == {"normal"}:
+            truth = "benign"
+        elif kinds == {"probe"}:
+            truth = "port_scan"
+        elif len(kinds) > 1:
+            truth = "mixed"
+        else:
+            truth = "other"
+        flagged = _plain(verdict.label) != "benign"
+        if truth in ("benign", "port_scan"):
+            self.detective_tally.add(truth == "port_scan", flagged)
+        else:
+            self.windows_mixed += 1
+            self.detective_tally.add(None, flagged)
+        self._verdicts[verdict.verdict_id] = VerdictRecord("detective", verdict, target, decision)
+        explained = detective_explain(self.profile.detective, snapshot, verdict)
+        self.emit("window", C.Window(
+            index=self.windows, window_id=snapshot.window_id, verdict_id=verdict.verdict_id,
+            chapter_id=chapter_id, nodes=explained["nodes"], edges=explained["edges"],
+            flows=len(members), composition=dict(composition), truth=truth,
+            probs=explained["probs"], label=_plain(verdict.label),
+            confidence=float(verdict.confidence), evidence=explained["evidence"],
+            decision=decision_info(decision, target) if decision is not None else None))
+        self.windows += 1
