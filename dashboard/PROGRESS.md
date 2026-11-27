@@ -33,7 +33,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P3.2 metrics: RunningTally
 - [x] P3.3 `introspect.py`: bouncer probability, margin and temperature
 - [x] P3.4 introspect: SHAP contributions and bias
-- [ ] P3.5 introspect: detective probabilities, nodes and edges
+- [x] P3.5 introspect: detective probabilities, nodes and edges
 - [ ] P3.6 introspect: pipeline evidence and the tie measure
 - [ ] P3.gate
 
