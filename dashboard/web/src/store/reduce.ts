@@ -2,7 +2,7 @@
    Never mutates its input; a message already applied returns the same object. */
 import type { Lane, StreamMessage } from "../contract";
 import { outcomeOf } from "../lib/outcome";
-import { BINS, FLOW_LIMIT, type BenchLane, type Outcome, type RunViewState } from "./types";
+import { BINS, FLOW_LIMIT, WINDOW_GRAPH_LIMIT, type BenchLane, type Outcome, type RunViewState } from "./types";
 
 const emptyLane = (): BenchLane => ({
   revealed: 0,
@@ -69,6 +69,26 @@ function apply(state: RunViewState, message: StreamMessage): RunViewState {
         outcomes: outcomesOf(tick.actions),
       };
     }
+    case "window": {
+      const windows = [...state.windows, message.data];
+      // Only the newest windows keep their graph; older ones are listed without it.
+      const old = windows.length - 1 - WINDOW_GRAPH_LIMIT;
+      const stale = old >= 0 ? windows[old] : undefined;
+      if (stale && (stale.nodes.length || stale.edges.length)) {
+        windows[old] = { ...stale, nodes: [], edges: [] };
+      }
+      return { ...state, windows };
+    }
+    case "decoy":
+      return { ...state, decoys: [...state.decoys, message.data] };
+    case "correction":
+      return { ...state, corrections: [...state.corrections, message.data] };
+    case "drift":
+      return { ...state, drift: message.data };
+    case "run_finished":
+      return { ...state, finished: message.data };
+    case "run_error":
+      return { ...state, error: message.data };
     default:
       return state;
   }
