@@ -29,7 +29,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P2.gate
 
 ## P3: Model introspection and metrics
-- [ ] P3.1 `metrics.py`: make_tally with None for empty denominators, plus an `introspect.py` skeleton so the tests import
+- [x] P3.1 `metrics.py`: make_tally with None for empty denominators, plus an `introspect.py` skeleton so the tests import
 - [ ] P3.2 metrics: RunningTally
 - [ ] P3.3 `introspect.py`: bouncer probability, margin and temperature
 - [ ] P3.4 introspect: SHAP contributions and bias
