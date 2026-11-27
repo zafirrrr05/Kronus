@@ -62,7 +62,18 @@ def discover_profiles(root: Path) -> list[C.ProfileInfo]:
 
 
 def load_profile(profile_id: str, root: Path) -> LoadedProfile:
-    raise NotImplementedError
+    """Loads the lanes that exist. An unknown id raises KeyError."""
+    for entry in _folders(root):
+        if entry[0] != profile_id:
+            continue
+        info = _info(*entry)
+        if info is None:
+            break
+        folder = entry[1]
+        bouncer = BouncerModel.load(folder / "bouncer") if info.has_bouncer else None
+        detective = DetectiveModel.load(folder / "detective") if info.has_detective else None
+        return LoadedProfile(info=info, bouncer=bouncer, detective=detective)
+    raise KeyError(profile_id)
 
 
 def run_caveats(ds_info: C.DatasetInfo, profile_info: C.ProfileInfo, mode: str,

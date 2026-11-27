@@ -24,7 +24,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P2.7 load_dataset: hashing, loader dispatch, loader errors become DatasetError
 - [x] P2.8 load_dataset: provenance table and warnings
 - [x] P2.9 `profiles.py`: discover_profiles
-- [ ] P2.10 profiles: load_profile
+- [x] P2.10 profiles: load_profile
 - [ ] P2.11 profiles: run_caveats
 - [ ] P2.gate
 
