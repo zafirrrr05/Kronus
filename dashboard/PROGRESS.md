@@ -39,7 +39,7 @@ Tick a box in the same commit that finishes the step.
 
 ## P4: Benchmark replay
 - [x] P4.1 `benchmark.py`: construction, unlabelled refusal, lanes
-- [ ] P4.2 bouncer items
+- [x] P4.2 bouncer items
 - [ ] P4.3 detective items
 - [ ] P4.4 seeded shuffle and caching
 - [ ] P4.5 done(): tally and headline per lane
