@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import csv
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
 from dashboard.server import contract as C
+from libs.constants import DataOrigin, Label, Protocol
+from twin.nsl_kdd import NSLKDDRow
 
 NSL_TEST_SHA256 = "fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84"
 NSL_TRAIN_SHA256 = "1b86d2f957b33082081bba410fe129b475efebcc13c9014c3f447c8271aadf95"
@@ -86,6 +90,93 @@ def _unrecognised(fields: list[str]) -> str:
             "CIC-IDS2017 TrafficLabelling CSVs, CSE-CIC-IDS2018 CSVs, UNSW-NB15 CSVs, and a "
             "CSV with the columns source_ip, dest_ip, dest_port, protocol, bytes, duration_ms "
             f"and an optional label. First line seen: {shown}")
+
+
+LABEL_MAP = {"benign": "normal", "normal": "normal", "flood": "dos", "dos": "dos",
+             "port_scan": "probe", "probe": "probe"}
+CATEGORY_TO_LABEL = {"normal": Label.BENIGN, "dos": Label.FLOOD, "probe": Label.PORT_SCAN}
+PROTOCOLS = {"tcp": Protocol.TCP, "udp": Protocol.UDP, "icmp": Protocol.ICMP,
+             "6": Protocol.TCP, "17": Protocol.UDP, "1": Protocol.ICMP}
+
+
+def _open_text(path: Path):
+    """Opens a CSV as text: UTF-8 (with or without BOM), falling back to Windows-1252."""
+    with open(path, "rb") as f:
+        sample = f.read(1 << 20)
+    try:
+        sample.decode("utf-8-sig")
+        encoding = "utf-8-sig"
+    except UnicodeDecodeError:
+        encoding = "latin-1"
+    return open(path, encoding=encoding, newline="")
+
+
+def _count(value: str, column: str) -> int:
+    text = (value or "").strip()
+    try:
+        number = float(text)
+    except ValueError:
+        raise ValueError(f"{column} must be a number, got {text!r}") from None
+    if not math.isfinite(number) or number < 0:
+        raise ValueError(f"{column} must be zero or more, got {text!r}")
+    return int(number)
+
+
+def _port(value: str | None, column: str) -> int | None:
+    text = (value or "").strip()
+    if not text:
+        return None
+    port = _count(text, column)
+    if port > 65535:
+        raise ValueError(f"{column} must be at most 65535, got {text!r}")
+    return port
+
+
+def _category(raw: str) -> str:
+    key = raw.strip().lower()
+    if not key:
+        return "unlabelled"
+    return LABEL_MAP.get(key, "other")
+
+
+def load_kronus_csv(path: Path, max_rows: int | None = None) -> list[NSLKDDRow]:
+    """Reads the dashboard's own CSV format into the loaders' shared row shape.
+
+    A row that cannot be read raises DatasetError naming its line (the header is line 1).
+    """
+    rows: list[NSLKDDRow] = []
+    with _open_text(path) as f:
+        reader = csv.DictReader(f)
+        if reader.fieldnames is None:
+            raise DatasetError(f"{Path(path).name} has no header line.")
+        reader.fieldnames = [name.strip() for name in reader.fieldnames]
+        has_label = "label" in reader.fieldnames
+        for record in reader:
+            if max_rows is not None and len(rows) >= max_rows:
+                break
+            try:
+                source_ip = (record.get("source_ip") or "").strip()
+                dest_ip = (record.get("dest_ip") or "").strip()
+                if not source_ip or not dest_ip:
+                    raise ValueError("source_ip and dest_ip must not be empty")
+                raw_label = (record.get("label") or "").strip() if has_label else ""
+                category = _category(raw_label)
+                protocol = PROTOCOLS.get((record.get("protocol") or "").strip().lower(),
+                                         Protocol.OTHER)
+                rows.append(NSLKDDRow(
+                    source_ip=source_ip, dest_ip=dest_ip,
+                    source_port=_port(record.get("source_port"), "source_port"),
+                    dest_port=_port(record.get("dest_port"), "dest_port"),
+                    protocol=protocol,
+                    total_bytes=_count(record.get("bytes"), "bytes"),
+                    duration_ms=_count(record.get("duration_ms"), "duration_ms"),
+                    raw_label=raw_label, category=category,
+                    kronus_label=CATEGORY_TO_LABEL.get(category), difficulty=0,
+                    features={}, origin=DataOrigin.REAL,
+                ))
+            except (ValueError, TypeError) as exc:
+                raise DatasetError(f"Line {reader.line_num}: {exc}") from None
+    return rows
 
 
 def load_dataset(path: Path, dataset_id: str, name: str,

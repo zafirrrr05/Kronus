@@ -19,7 +19,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P2.2 detect_format: NSL-KDD and the generic CSV
 - [x] P2.3 detect_format: CIC-IDS2017, CSE-CIC-IDS2018, UNSW-NB15 headers
 - [x] P2.4 detect_format: refusals with reasons
-- [ ] P2.5 generic CSV loader with `Line N` errors and the label map
+- [x] P2.5 generic CSV loader with `Line N` errors and the label map
 - [ ] P2.6 large-file sampling that keeps every label, in file order
 - [ ] P2.7 load_dataset: hashing, loader dispatch, loader errors become DatasetError
 - [ ] P2.8 load_dataset: provenance table and warnings
