@@ -1,11 +1,11 @@
 /* Number formats and the plain words the screens use for server values.
    A missing value is always an en dash, never 0 or 100%. */
 
-export const DASH = "–";
+const DASH = "–";
 
 type Maybe = number | null | undefined;
 
-/** 0.8536 -> "85.4%". Missing -> en dash. */
+/** 0.25 -> "25.0%". Missing -> en dash. */
 export function pct(v: Maybe, digits = 1): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return DASH;
   return `${(v * 100).toFixed(digits)}%`;

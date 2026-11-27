@@ -8,11 +8,11 @@ import { initialState, reduce } from "./reduce";
 import type { RunViewState } from "./types";
 
 export type Screen = "setup" | "bench" | "live" | "evidence";
-export const SCREENS: Screen[] = ["setup", "bench", "live", "evidence"];
+const SCREENS: Screen[] = ["setup", "bench", "live", "evidence"];
 const RUN_KEY = "kronus.run";
 const TOAST_MS = 6000;
 
-export interface Selection {
+interface Selection {
   datasetId: string | null;
   profileId: string;
   mode: Mode;
@@ -76,7 +76,7 @@ function storeRun(runId: string | null): void {
   }
 }
 
-export function storedRun(): string | null {
+function storedRun(): string | null {
   try {
     return window.sessionStorage.getItem(RUN_KEY);
   } catch {

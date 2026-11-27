@@ -11,7 +11,7 @@ const THEME = ["ink", "ink-2", "ink-3", "line", "line-strong", "surface", "raise
   "block", "throttle", "review", "logged", "exempt", "font", "mono"] as const;
 type Theme = Record<(typeof THEME)[number], string>;
 
-export const MAX_PARTICLES = 400;
+const MAX_PARTICLES = 400;
 const RECENT = 240;
 const BIN_COUNT = 28;
 
@@ -346,9 +346,5 @@ export class Stage {
     this.drawWindowBox(G, fs, now);
     this.drawWindowTokens(G, now);
     this.drawDecoys(G, fs, now);
-  }
-
-  get context(): CanvasRenderingContext2D {
-    return this.g;
   }
 }

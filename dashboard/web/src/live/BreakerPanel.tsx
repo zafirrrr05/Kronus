@@ -5,7 +5,7 @@ import type { RunViewState } from "../store/types";
 
 /** The verdict behind a block: the blocked flow, graph window or honeypot session whose
     decision created it, if it is still in memory. */
-export function verdictOfBlock(run: RunViewState, block: BlockInfo): string | null {
+function verdictOfBlock(run: RunViewState, block: BlockInfo): string | null {
   for (let k = run.flows.length - 1; k >= 0; k--) {
     const f = run.flows[k]!;
     if (f.action === "block" && f.src === block.target_ip) return f.verdict_id;

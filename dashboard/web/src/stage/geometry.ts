@@ -31,20 +31,19 @@ export function yFrac(p: number): number {
   return 0.68 + ((p - 0.85) / 0.15) * 0.32;
 }
 
-export interface Row {
+interface Row {
   key: Exclude<Outcome, "exempt">;
   name: string;
   rule: string;
   /** Height of the row as a fraction of the ruler, level with the band that causes it. */
   at: number;
-  token: string;
 }
 
 export const ROWS: Row[] = [
-  { key: "block", name: "Blocked", rule: "p ≥ 0.85", at: 0.93, token: "block" },
-  { key: "throttled", name: "Throttled", rule: "block limit reached", at: 0.745, token: "throttle" },
-  { key: "review", name: "Held for review", rule: "0.50 to 0.85", at: 0.54, token: "review" },
-  { key: "logged", name: "Logged only", rule: "below 0.50, or no action", at: 0.2, token: "logged" },
+  { key: "block", name: "Blocked", rule: "p ≥ 0.85", at: 0.93 },
+  { key: "throttled", name: "Throttled", rule: "block limit reached", at: 0.745 },
+  { key: "review", name: "Held for review", rule: "0.50 to 0.85", at: 0.54 },
+  { key: "logged", name: "Logged only", rule: "below 0.50, or no action", at: 0.2 },
 ];
 
 /** Where an outcome settles. An allowlist exemption (never produced with the empty

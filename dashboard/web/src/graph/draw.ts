@@ -7,7 +7,7 @@ import { layout, topFanOut } from "./layout";
 
 export const FAN_OUT_SHOWN = 5;
 
-export interface GraphTheme {
+interface GraphTheme {
   graph: string;
   line: string;
   ink: string;

@@ -35,7 +35,7 @@ export const browserDeps: StreamDeps = {
   cancelLater: (handle) => window.clearTimeout(handle),
 };
 
-export interface ResumeCheck {
+interface ResumeCheck {
   /** Resolves true when the server still knows the run, false when it does not; rejects
       when the server cannot be reached (then the stream keeps retrying). */
   exists(): Promise<boolean>;

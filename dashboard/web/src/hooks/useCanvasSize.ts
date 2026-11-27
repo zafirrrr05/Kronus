@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export interface CanvasSize {
+interface CanvasSize {
   width: number;
   height: number;
   dpr: number;

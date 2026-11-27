@@ -3,7 +3,7 @@
 import { BINS } from "../store/types";
 import { tokens } from "../lib/theme";
 
-export interface HistTheme {
+interface HistTheme {
   line: string;
   ink: string;
   ink2: string;

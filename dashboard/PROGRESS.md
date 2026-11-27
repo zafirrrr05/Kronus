@@ -203,7 +203,7 @@ Tick a box in the same commit that finishes the step.
 - [ ] P15.4 offline check: turn Wi-Fi off (or ask the human to) and run both modes; confirm the browser tests report no external request
 - [ ] P15.5 benchmark mode from Set up shows parity on this machine; record the result in NOTES.md
 - [x] P15.6 audit every sentence of UI text against 00_PRODUCT honesty; fix overclaims
-- [ ] P15.7 audit for hand-typed numbers, dead code and unused files
+- [x] P15.7 audit for hand-typed numbers, dead code and unused files
 - [ ] P15.8 run both screenshot modes and review all images
 - [ ] P15.9 full gate twice in a row
 - [ ] P15.gate

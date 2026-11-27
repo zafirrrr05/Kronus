@@ -112,7 +112,7 @@ function apply(state: RunViewState, message: StreamMessage): RunViewState {
 }
 
 /** Outcome counts from the policy's cumulative "action:reason" counts. */
-export function outcomesOf(actions: Record<string, number>): Record<Outcome, number> {
+function outcomesOf(actions: Record<string, number>): Record<Outcome, number> {
   const counts = noOutcomes();
   for (const [key, n] of Object.entries(actions)) {
     const [action = "", reason] = key.split(":");

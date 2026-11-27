@@ -6,13 +6,13 @@ import { f3, HOST_NAMES } from "../lib/format";
 type LaneKey = "bouncer" | "detective";
 
 /** The first clause of a long reason, for the cell; the full text is on hover and in the notes. */
-export function firstClause(text: string): string {
+function firstClause(text: string): string {
   const cut = text.search(/ — |\. /);
   return cut > 0 ? text.slice(0, cut) : text;
 }
 
 /** The F1 axis starts at the lowest value shown, rounded down to 0.1; it ends at 1. */
-export function axisLow(report: EvidenceReport): number {
+function axisLow(report: EvidenceReport): number {
   const values: number[] = [report.slo_f1];
   for (const row of report.rows)
     for (const lane of [row.bouncer, row.detective])

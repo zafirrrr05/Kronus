@@ -10,7 +10,7 @@ const FETCH_GAP_MS = 1000;
 
 /** The verdict to follow: in the port-scan chapter the newest port-scan window, otherwise the
     newest blocked flow, else the newest flagged flow, else the newest flow. */
-export function followTarget(run: RunViewState): string | null {
+function followTarget(run: RunViewState): string | null {
   if (run.chapter?.id === "scan") {
     for (let k = run.windows.length - 1; k >= 0; k--) if (run.windows[k]!.label === "port_scan") return run.windows[k]!.verdict_id;
   }
@@ -21,7 +21,7 @@ export function followTarget(run: RunViewState): string | null {
 }
 
 /** "Window 4f2e-...: the bouncer tier flagged ..." -> "The bouncer tier flagged ..." */
-export function cleanNarrative(text: string): string {
+function cleanNarrative(text: string): string {
   return text.replace(/^Window [\w-]+: /, "").replace(/^./, (m) => m.toUpperCase());
 }
 
