@@ -106,9 +106,9 @@ Tick a box in the same commit that finishes the step.
 - [x] P8.4 Setup: catalog loading, dataset cards
 - [x] P8.5 Setup: category bar, hosts note, warnings
 - [x] P8.6 Setup: upload and drag and drop with errors
-- [ ] P8.7 Setup: modes, order, profiles, defaults
-- [ ] P8.8 Setup: machine checks
-- [ ] P8.9 Setup: caveats and start button with disabled reasons
+- [x] P8.7 Setup: modes, order, profiles, defaults
+- [x] P8.8 Setup: machine checks
+- [x] P8.9 Setup: caveats and start button with disabled reasons
 - [ ] P8.10 Browser tests and visual check
 - [ ] P8.gate
 
