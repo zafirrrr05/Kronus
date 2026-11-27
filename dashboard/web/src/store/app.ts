@@ -192,7 +192,7 @@ async function runExists(runId: string): Promise<boolean> {
 export async function restoreRun(): Promise<void> {
   const runId = storedRun();
   if (!runId) return;
-  let exists = false;
+  let exists: boolean;
   try {
     exists = await runExists(runId);
   } catch {
