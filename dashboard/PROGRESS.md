@@ -56,7 +56,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P5.7 per-session timing proxies and feature capture
 - [x] P5.8 step_one(): chapter and bouncer path, FlowMark, action counts, bouncer tally
 - [x] P5.9 window events: composition, truth, chapter, detective tally
-- [ ] P5.10 tick(): rates, breaker, blocks, latency, log tail
+- [x] P5.10 tick(): rates, breaker, blocks, latency, log tail
 - [ ] P5.11 finish() and advance_clock()
 - [ ] P5.12 drift()
 - [ ] P5.13 verdict_detail() with the real verdict for narratives

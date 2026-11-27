@@ -13,6 +13,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
 from dashboard.server import contract as C
 from dashboard.server.datasets import DatasetError, LoadedDataset
 from dashboard.server.introspect import bouncer_explain, detective_explain
@@ -37,6 +39,9 @@ LATENCY_WINDOW = 500   # p50/p95 are computed over the newest samples
 DRIFT_WINDOW = 500     # feature vectors kept for the drift comparison
 LATENCY_NAMES = ("ingest_to_block", "bouncer_infer", "detective_infer", "policy_decide",
                  "decoy_to_block")
+# Service-level targets stated in README.md; the other latencies have none.
+LATENCY_TARGETS_MS = {"ingest_to_block": 400.0, "decoy_to_block": 200.0}
+RATE_SECONDS = 3.0     # events per second is measured over this much recent wall time
 SUMMARY_KEYS = ("tier", "label", "action", "verdict_was")
 
 
@@ -150,6 +155,7 @@ class LiveSession:
         self._wall_start: float | None = None
         self._event_walls: deque[float] = deque()
         self._members: dict[str, tuple[str, str]] = {}   # event id -> (category, chapter id)
+        self._wall_end: float | None = None      # set when the stream ends; freezes wall_ms
         self.windows = 0
         self.windows_mixed = 0
         self.detective_tally = RunningTally()
@@ -307,3 +313,56 @@ class LiveSession:
             confidence=float(verdict.confidence), evidence=explained["evidence"],
             decision=decision_info(decision, target) if decision is not None else None))
         self.windows += 1
+
+    def _events_per_s(self) -> float:
+        if self._wall_end is not None or not self._event_walls:
+            return 0.0
+        now = time.monotonic()
+        while self._event_walls and now - self._event_walls[0] > RATE_SECONDS:
+            self._event_walls.popleft()
+        span = min(RATE_SECONDS, now - self._wall_start) if self._wall_start else 0.0
+        return len(self._event_walls) / span if span > 0 else 0.0
+
+    def _latency_stats(self) -> list[C.LatencyStat]:
+        stats = []
+        for name in LATENCY_NAMES:
+            samples = self._latency[name]
+            p50 = p95 = None
+            if samples:
+                values = np.fromiter(samples, dtype=float)
+                p50, p95 = (float(v) for v in np.percentile(values, [50, 95]))
+            stats.append(C.LatencyStat(name=name, n=len(samples), p50_ms=p50, p95_ms=p95,
+                                       target_ms=LATENCY_TARGETS_MS.get(name)))
+        return stats
+
+    def _breaker(self) -> C.BreakerInfo:
+        breaker = self.engine._circuit_breaker
+        tripped = breaker.is_tripped(self.clock)   # also drops actions older than a minute
+        return C.BreakerInfo(used=len(breaker._action_times), limit=breaker._max,
+                             tripped=tripped)
+
+    def _blocks(self) -> list[C.BlockInfo]:
+        """Blocks still inside their TTL on the replay clock; released ones stay, flagged."""
+        return [C.BlockInfo(target_ip=b.target_ip, decision_id=b.decision_id,
+                            ttl_remaining_s=(b.expires_at - self.clock).total_seconds(),
+                            reversed=b.reversed)
+                for b in self.engine._active_blocks.values() if self.clock < b.expires_at]
+
+    def tick_snapshot(self, flows: list[C.FlowMark] | None = None) -> C.Tick:
+        """The cumulative state now, with `flows` (default: the undrained flows)."""
+        wall_end = self._wall_end if self._wall_end is not None else time.monotonic()
+        wall_ms = int((wall_end - self._wall_start) * 1000) if self._wall_start else 0
+        return C.Tick(
+            processed=self.processed, total=self.total,
+            sim_ms=int((self.clock - T0).total_seconds() * 1000), wall_ms=wall_ms,
+            events_per_s=self._events_per_s(),
+            flows=list(self._flows) if flows is None else flows,
+            actions=dict(self.actions), bouncer=self.bouncer_tally.tally(),
+            detective=self.detective_tally.tally(), windows_mixed=self.windows_mixed,
+            breaker=self._breaker(), blocks=self._blocks(), latency=self._latency_stats(),
+            log_entries=self.log_entries, log_tail=list(self._log_tail))
+
+    def tick(self) -> C.Tick:
+        """Like tick_snapshot, and the flows it reports are not reported again."""
+        flows, self._flows = self._flows, []
+        return self.tick_snapshot(flows)
