@@ -23,6 +23,7 @@ from dashboard.server.metrics import RunningTally
 from dashboard.server.paths import REPO_ROOT
 from dashboard.server.profiles import LoadedProfile
 from dashboard.server.scenario import T0, build_stream
+from libs.constants import Label
 from libs.event_bus import InMemoryEventBus
 from libs.schemas import DetectionVerdict, GraphSnapshot, PolicyDecision, TelemetryEvent
 from pipeline.kronus_system import KronusSystem
@@ -31,6 +32,7 @@ from services.bouncer.train import build_feature_matrix
 from services.drift_watcher.metrics import PSI_DRIFT_THRESHOLD, per_feature_drift
 from services.drift_watcher.retrainer import DriftWatcher
 from services.graph_builder.builder import WindowedGraphBuilder
+from services.llm_explainer.attck_kb import lookup_technique
 from services.llm_explainer.explainer import LLMExplainer
 from services.logbook.sqlite_store import SQLiteLogbookStore
 from services.response_engine.engine import ResponseEngine
@@ -443,3 +445,29 @@ class LiveSession:
                        threshold=PSI_DRIFT_THRESHOLD,
                        breached=any(v > PSI_DRIFT_THRESHOLD for v in scores.values()),
                        n_live=n_live)
+
+    def verdict_detail(self, verdict_id: str) -> C.VerdictDetail:
+        """Everything the inspector shows for one verdict, recomputed from the stored real
+        objects. Unknown ids raise KeyError."""
+        record = self._verdicts[verdict_id]
+        verdict = record.verdict
+        label = _plain(verdict.label)
+        technique = lookup_technique(Label(label))
+        if label == "benign":
+            narrative = "Benign. No technique attributed."
+        else:
+            narrative = self.explainer.explain(verdict, job_id=f"inspect-{verdict_id}").narrative
+        explained = {}
+        if record.tier == "bouncer" and record.features is not None:
+            explained = bouncer_explain(self.profile.bouncer, record.features)
+        decision = record.decision
+        return C.VerdictDetail(
+            verdict_id=verdict_id, tier=record.tier, label=label,
+            confidence=float(verdict.confidence), target_ip=record.target_ip,
+            features=dict(record.features) if record.features is not None else None,
+            contributions=explained.get("contributions"), bias=explained.get("bias"),
+            margin=explained.get("margin"), temperature=explained.get("temperature"),
+            p_flood=explained.get("p_flood"),
+            decision=decision_info(decision, record.target_ip) if decision else None,
+            attck_id=technique.technique_id if technique is not None else None,
+            narrative=narrative)
