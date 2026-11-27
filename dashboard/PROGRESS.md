@@ -146,7 +146,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P11.1 `graph/layout.ts`: components, with layout and topFanOut declared so the test imports
 - [x] P11.2 layout and local rings
 - [x] P11.3 topFanOut
-- [ ] P11.4 `graph/draw.ts`
+- [x] P11.4 `graph/draw.ts`
 - [ ] P11.5 GraphPanel: canvas, meta, probabilities, label truth
 - [ ] P11.6 GraphPanel: busiest host, tie warning, hover counts
 - [ ] P11.7 Inspector: header, confidence meter, outcome chip
