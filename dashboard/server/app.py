@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import threading
+import time
 import uuid
 from collections import OrderedDict
 from contextlib import asynccontextmanager
@@ -12,6 +14,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 
 from dashboard.server import contract as C
 from dashboard.server.benchmark import LANES, BenchmarkRun
@@ -34,6 +37,8 @@ NSL_TEST_FILE = "data/real/KDDTest+.txt"
 DATASET_SUFFIXES = (".csv", ".txt")
 MAX_UPLOAD_BYTES = 600 * 1024 * 1024
 KEEP_RUNS = 4
+SSE_POLL_SECONDS = 0.05
+SSE_PING_SECONDS = 10.0
 
 
 def safe_filename(raw: str) -> str:
@@ -218,5 +223,32 @@ def create_app(repo_root: Path | None = None, data_dir: Path | None = None) -> F
     def events(run_id: str, after: int = 0) -> C.EventsPage:
         found, last, run_state = state.run(run_id).events_after(after)
         return C.EventsPage(events=found, last_seq=last, state=run_state)
+
+    @app.get("/api/runs/{run_id}/stream")
+    async def stream(run_id: str, request: Request, after: int = 0) -> StreamingResponse:
+        run = state.run(run_id)
+        last_id = request.headers.get("last-event-id", "")
+        start = int(last_id) if last_id.isdigit() else max(after, 0)
+
+        async def messages():
+            sent = start
+            last_ping = time.monotonic()
+            while True:
+                found, last, _ = run.events_after(sent)
+                for envelope in found:
+                    yield f"id: {envelope.seq}\ndata: {envelope.model_dump_json()}\n\n"
+                sent = last
+                if run.ended and sent >= run.events_after(sent)[1]:
+                    return
+                if await request.is_disconnected():
+                    return
+                if time.monotonic() - last_ping >= SSE_PING_SECONDS:
+                    last_ping = time.monotonic()
+                    yield ": ping\n\n"
+                await asyncio.sleep(SSE_POLL_SECONDS)
+
+        return StreamingResponse(messages(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache",
+                                          "X-Accel-Buffering": "no"})
 
     return app
