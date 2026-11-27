@@ -7,10 +7,12 @@ import { Inspector } from "../live/Inspector";
 import { ScoresPanel } from "../live/ScoresPanel";
 import { SpeedPanel } from "../live/SpeedPanel";
 import { StageView } from "../live/StageView";
-import { useApp } from "../store/app";
+import { release, tamperCopy, verifyChain } from "../live/actions";
+import { liveActionsAvailable, useApp } from "../store/app";
 
 export function Live() {
   const started = useApp((s) => s.run.started);
+  const available = useApp((s) => liveActionsAvailable(s.run));
   if (started?.mode !== "live") {
     return (
       <section className="screen on" id="live" style={{ gridTemplateRows: "1fr" }}>
@@ -24,14 +26,14 @@ export function Live() {
       <div className="middle">
         <div className="stagewrap">
           <StageView />
-          <ChainRibbon />
+          <ChainRibbon onVerify={available ? () => void verifyChain() : undefined} onTamper={available ? () => void tamperCopy() : undefined} />
         </div>
         <Inspector />
       </div>
       <div className="bottom">
         <GraphPanel />
         <ScoresPanel />
-        <BreakerPanel />
+        <BreakerPanel onRelease={available ? (ip) => void release(ip) : undefined} />
         <SpeedPanel />
       </div>
     </section>
