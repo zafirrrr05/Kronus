@@ -5,7 +5,7 @@ import type { Decoy, FlowMark, GraphWindow } from "../contract";
 import { outcomeOf } from "../lib/outcome";
 import { tokens } from "../lib/theme";
 import type { Outcome } from "../store/types";
-import { clamp01, ease, fyOf, geo, jitter, lerp, rowOf, ROWS, T_END, T_GATE, T_RULER, TOKEN_ARRIVE, yFrac, yOf, type Geo } from "./geometry";
+import { clamp01, ease, fyOf, geo, jitter, lerp, rowOf, ROWS, T_END, T_GATE, T_RULER, TOKEN_ARRIVE, WINDOW_SLOTS, yFrac, yOf, type Geo } from "./geometry";
 
 const THEME = ["ink", "ink-2", "ink-3", "line", "line-strong", "surface", "raised", "fast", "graph", "decoy",
   "block", "throttle", "review", "logged", "exempt", "font", "mono"] as const;
@@ -258,6 +258,33 @@ export class Stage {
     }
   }
 
+  /** Graph lane: the open window's slots fill with flows until the window closes. */
+  private drawWindowBox(G: Geo, fs: number, now: number): void {
+    const g = this.g;
+    const c = this.c;
+    const b = G.box;
+    this.text("Graph lane", G.x0, b.y - 8, { size: fs + 4, weight: 700, color: c.graph });
+    const flash = this.reduceMotion ? 0 : clamp01(1 - (now - this.flashAt) / 0.6);
+    g.strokeStyle = c.graph;
+    g.lineWidth = 2 + flash * 4;
+    g.strokeRect(b.x, b.y, b.w, b.h);
+    const cols = 25;
+    const rows = WINDOW_SLOTS / cols;
+    const cw = (b.w - 10) / cols;
+    const ch = (b.h - 10) / rows;
+    for (let k = 0; k < WINDOW_SLOTS; k++) {
+      g.fillStyle = k < this.pending ? c.graph : c.raised;
+      g.fillRect(b.x + 5 + (k % cols) * cw + 1, b.y + 5 + Math.floor(k / cols) * ch + 1, cw - 2, ch - 2);
+    }
+    this.text("2 s window", G.x0, b.y + b.h / 2 - 2, { size: fs - 1 });
+    this.text(`${this.pending} flows`, G.x0, b.y + b.h / 2 + fs + 2, { size: fs + 1, weight: 680, color: c.ink });
+    if (this.lastWindow) {
+      const w = this.lastWindow;
+      this.text(`Last window: ${w.label.replace(/_/g, " ")} ${(w.confidence * 100).toFixed(0)}%`, b.x + b.w, b.y - 8,
+        { size: fs, weight: 640, color: c.ink, align: "right" });
+    }
+  }
+
   // --- frame ---------------------------------------------------------------------------
 
   draw(now: number): void {
@@ -269,6 +296,7 @@ export class Stage {
     this.drawRecent(G);
     this.drawGate(G, fs);
     this.drawFlows(G, now);
+    this.drawWindowBox(G, fs, now);
     void now;
   }
 
