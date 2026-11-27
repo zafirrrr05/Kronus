@@ -15,7 +15,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P1.gate
 
 ## P2: Datasets and model profiles
-- [ ] P2.1 `datasets.py` and `profiles.py` with every public name (bodies raise NotImplementedError) so the tests import; DatasetError, LoadedDataset, the sha constants
+- [x] P2.1 `datasets.py` and `profiles.py` with every public name (bodies raise NotImplementedError) so the tests import; DatasetError, LoadedDataset, the sha constants
 - [ ] P2.2 detect_format: NSL-KDD and the generic CSV
 - [ ] P2.3 detect_format: CIC-IDS2017, CSE-CIC-IDS2018, UNSW-NB15 headers
 - [ ] P2.4 detect_format: refusals with reasons
