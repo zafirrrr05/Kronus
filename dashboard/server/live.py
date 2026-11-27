@@ -16,7 +16,13 @@ from dashboard.server.datasets import DatasetError, LoadedDataset
 from dashboard.server.paths import REPO_ROOT
 from dashboard.server.profiles import LoadedProfile
 from dashboard.server.scenario import build_stream
+from libs.event_bus import InMemoryEventBus
+from pipeline.kronus_system import KronusSystem
+from services.drift_watcher.retrainer import DriftWatcher
+from services.llm_explainer.explainer import LLMExplainer
 from services.logbook.sqlite_store import SQLiteLogbookStore
+from services.response_engine.engine import ResponseEngine
+from services.response_engine.opa_client import PolicyClient
 
 Emit = Callable[[str, object], None]
 LOG_TAIL = 12
@@ -51,7 +57,9 @@ class LiveSession:
         self.stream_order = "file" if first is not None and first.id == "file" else "scenario"
         self.total = sum(1 for step in self.steps if step.kind == "event")
         self.processed = 0
-        self.sys = None
+        self.sys: KronusSystem | None = None
+        self.engine: ResponseEngine | None = None
+        self.explainer: LLMExplainer | None = None
         self.logbook: SQLiteLogbookStore | None = None
         self.log_entries = 0
         self._log_tail: deque[C.LogRow] = deque(maxlen=LOG_TAIL)
@@ -73,7 +81,21 @@ class LiveSession:
         # The logbook belongs to this session, so wrapping its method here is safe.
         self.logbook.append = recording_append
 
+        self.engine = ResponseEngine(PolicyClient(binary_path=self.opa_binary,
+                                                  policy_dir=str(self.root / "policy")))
+        # api_key="" keeps the explainer offline: narratives come from its template.
+        self.explainer = LLMExplainer(api_key="")
+        # The pipeline only reports decoy sessions and corrections to the drift watcher;
+        # the drift numbers shown on screen are computed in drift() against KDDTrain+.
+        drift_watcher = DriftWatcher(baseline_features={})
+        self.sys = KronusSystem(InMemoryEventBus(), self.profile.bouncer, self.profile.detective,
+                                self.engine, self.logbook, self.explainer, drift_watcher)
+        await self.sys.start()
+
     async def close(self) -> None:
+        if self.sys is not None:
+            await self.sys.stop()
+            self.sys = None
         if self.logbook is not None:
             self.logbook.close()
             self.logbook = None

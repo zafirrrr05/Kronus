@@ -51,7 +51,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P5.2 scenario chapters, clock gaps and fallback
 - [x] P5.3 `live.py`: construction, steps and totals
 - [x] P5.4 start(): logbook with row capture
-- [ ] P5.5 start(): KronusSystem with OPA, offline explainer, drift watcher
+- [x] P5.5 start(): KronusSystem with OPA, offline explainer, drift watcher
 - [ ] P5.6 recording graph builder
 - [ ] P5.7 per-session timing proxies and feature capture
 - [ ] P5.8 step_one(): chapter and bouncer path, FlowMark, action counts, bouncer tally
