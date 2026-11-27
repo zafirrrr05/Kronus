@@ -7,12 +7,13 @@ Only the order in which the screen reveals them is shuffled, with a fixed seed.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
 
 from dashboard.server import contract as C
-from dashboard.server.datasets import DatasetError, LoadedDataset
+from dashboard.server.datasets import NSL_TEST_SHA256, DatasetError, LoadedDataset
 from dashboard.server.introspect import detective_explain
 from dashboard.server.metrics import make_tally
 from dashboard.server.paths import REPO_ROOT
@@ -24,6 +25,9 @@ from services.detective.train import build_labeled_snapshots
 LANES = ("bouncer", "detective")
 NOT_APPLICABLE_NOTE = ("Committed results exist only for NSL-KDD KDDTest+ with the NSL-KDD "
                        "profile, so there is nothing to compare this run with.")
+COMMITTED_FILE = "results/experiments/repo_data_metrics.json"
+NSL_PROFILES = ("registry", "experiments/repo_data")
+HEADLINE_KEYS = ("precision", "recall", "f1", "accuracy")
 SNAPSHOT_LIMIT = 20_000  # the same limit services/detective/train.py evaluates with
 
 
@@ -107,8 +111,36 @@ class BenchmarkRun:
     def done(self, lane: str) -> C.BenchDone:
         tally = self.tally(lane)
         headline = _binary_headline(tally) if lane == "bouncer" else _macro_headline(tally)
-        return C.BenchDone(lane=lane, tally=tally, headline=headline, committed=None,
-                           parity="not_applicable", parity_note=NOT_APPLICABLE_NOTE)
+        saved = self._committed_lane(lane)
+        if saved is None:
+            return C.BenchDone(lane=lane, tally=tally, headline=headline, committed=None,
+                               parity="not_applicable", parity_note=NOT_APPLICABLE_NOTE)
+        committed = {key: saved[key] for key in HEADLINE_KEYS}
+        (tn, fp), (fn, tp) = saved["confusion_matrix"]
+        ours = (tally.tn, tally.fp, tally.fn, tally.tp)
+        if ours == (tn, fp, fn, tp):
+            parity, note = "match", "Confusion matrix identical to the committed result."
+        else:
+            parity = "differs"
+            note = ("Confusion matrix differs from the committed result. This run: "
+                    f"TN {tally.tn}, FP {tally.fp}, FN {tally.fn}, TP {tally.tp}. "
+                    f"Committed ({COMMITTED_FILE}): TN {tn}, FP {fp}, FN {fn}, TP {tp}.")
+        return C.BenchDone(lane=lane, tally=tally, headline=headline, committed=committed,
+                           parity=parity, parity_note=note)
+
+    def _committed_lane(self, lane: str) -> dict | None:
+        """The committed NSL-KDD result for this lane, only when this run repeats exactly that
+        evaluation: the NSL-KDD profile on the untruncated KDDTest+ file."""
+        path = self.root / COMMITTED_FILE
+        same_run = (self.profile.info.id in NSL_PROFILES
+                    and self.dataset.info.sha256 == NSL_TEST_SHA256
+                    and not self.dataset.info.truncated)
+        if not same_run or not path.is_file():
+            return None
+        saved = json.loads(path.read_text(encoding="utf-8")).get(lane)
+        if not isinstance(saved, dict) or "confusion_matrix" not in saved:
+            return None
+        return saved
 
 
 def _binary_headline(t: C.Tally) -> dict[str, float]:
