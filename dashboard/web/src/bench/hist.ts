@@ -66,6 +66,16 @@ export function drawHist(
   g.font = `500 13px ${theme.font}`;
   g.fillStyle = theme.ink2;
   g.textBaseline = "alphabetic";
+  // Legend: the two colours are the dataset's labels, not the model's calls.
+  let lx = left;
+  for (const [color, label] of [[theme.benign, "labelled normal"], [theme.attack, "labelled attack"]] as const) {
+    g.fillStyle = color;
+    g.fillRect(lx, 7, 10, 10);
+    g.fillStyle = theme.ink2;
+    g.textAlign = "left";
+    g.fillText(label, lx + 14, 16);
+    lx += 14 + g.measureText(label).width + 14;
+  }
   g.textAlign = "right";
   g.fillText("called normal", mid - 10, 16);
   g.textAlign = "left";

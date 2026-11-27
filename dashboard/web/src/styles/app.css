@@ -239,3 +239,4 @@ button.choice[aria-checked="true"] { background: var(--raised); }
 .runstate[data-state="running"] { color: var(--ink); border-color: var(--good); }
 .runstate[data-state="paused"] { color: var(--ink); border-color: var(--review); }
 .runstate[data-state="error"] { color: var(--ink); border-color: var(--block); }
+.caveatline { font-size: var(--t-1); color: var(--ink-2); max-width: 110ch; margin-top: 2px; }
