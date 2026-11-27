@@ -47,6 +47,27 @@ def _opa(root: Path) -> C.CheckItem:
     return _check("opa", True, f"{binary} ({first})", OPA_FIX)
 
 
+# (id, repo-relative file, what it is, command that creates it)
+FILES = [
+    ("bouncer_model", "models/registry/bouncer/bouncer.json", "Fast-lane model",
+     "python -m services.bouncer.train"),
+    ("detective_model", "models/registry/detective/detective.npz", "Graph-lane model",
+     "python -m services.detective.train --limit 20000 --epochs 4"),
+    ("nsl_kdd_test", "data/real/KDDTest+.txt", "NSL-KDD test file",
+     "python scripts/download_data.py"),
+    ("nsl_kdd_train", "data/real/KDDTrain+.txt", "NSL-KDD training file",
+     "python scripts/download_data.py"),
+    ("web_build", "dashboard/web/dist/index.html", "Built web app",
+     "cd dashboard/web && npm ci && npm run build"),
+]
+
+
+def _file(root: Path, check_id: str, relative: str, what: str, fix: str) -> C.CheckItem:
+    found = (root / relative).is_file()
+    detail = f"{what}: {relative}" + ("" if found else " is missing")
+    return _check(check_id, found, detail, fix)
+
+
 def run_preflight(root: Path) -> list[C.CheckItem]:
     root = Path(root)
-    return [_packages(), _opa(root)]
+    return [_packages(), _opa(root)] + [_file(root, *entry) for entry in FILES]
