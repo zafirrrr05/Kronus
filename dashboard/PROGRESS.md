@@ -44,7 +44,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P4.4 seeded shuffle and caching
 - [x] P4.5 done(): tally and headline per lane
 - [x] P4.6 done(): committed numbers, parity rule and notes
-- [ ] P4.gate
+- [x] P4.gate
 
 ## P5: Live defense engine
 - [ ] P5.1 `scenario.py`: Step, constants, file order
