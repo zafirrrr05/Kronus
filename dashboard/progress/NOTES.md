@@ -1,0 +1,25 @@
+# Notes
+
+## Stream message types (from `dashboard/server/contract.py`)
+
+Every SSE message is an `Envelope {seq, run_id, type, data}`; `seq` starts at 1 and
+rises by one per message of a run. `data` validates against `PAYLOADS[type]`.
+
+| type | payload | what it is for |
+|---|---|---|
+| `run_started` | RunStarted | First message of a run: mode, dataset and profile info, stream order, total events, and the caveats the screen must show. A new run id resets the client state. |
+| `run_state` | RunState_ | Every state change (running, paused, idle, finished, stopped, error) and the current speed. Header controls reflect this, never an assumed success. |
+| `chapter` | Chapter | Live mode: a scenario segment begins (index, id, title, caption) for the chapter strip. |
+| `tick` | Tick | Live mode: cumulative snapshot (processed, totals, action counts, both tallies, breaker, active blocks, latency stats, log tail) plus every FlowMark processed since the previous tick. Drives the stage particles and every live panel. |
+| `window` | Window | Live mode: a graph window closed and the graph model judged it: nodes, edges with attention, class probabilities, composition and truth, tie measure, and the policy decision (None for the final flushed window). |
+| `decoy` | Decoy | A honeypot session (simulated or real SSH) went through the policy: credentials, commands, decision, latency. |
+| `correction` | CorrectionEvent | A presenter marked a block a false positive; says whether the address is still blocked. |
+| `drift` | Drift | Sent once when the live stream ends: PSI per feature against the training data, or why it is unavailable. |
+| `bench_tick` | BenchTick | Benchmark mode: items revealed since the last tick for one lane, and the running tally. |
+| `bench_done` | BenchDone | Benchmark mode: a lane finished; final tally, headline numbers as the repo defines them, committed numbers and the parity verdict. |
+| `run_finished` | RunFinished | The stream ended: `idle` (live, session still usable), `finished` (benchmark) or `stopped`, with a summary. |
+| `run_error` | RunError | Something failed in the run; message plus a hint. The state becomes `error`. |
+
+## Disagreements and observations
+
+(none yet)
