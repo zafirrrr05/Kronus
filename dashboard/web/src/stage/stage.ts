@@ -5,7 +5,7 @@ import type { Decoy, FlowMark, GraphWindow } from "../contract";
 import { outcomeOf } from "../lib/outcome";
 import { tokens } from "../lib/theme";
 import type { Outcome } from "../store/types";
-import { geo, T_END, TOKEN_ARRIVE, yFrac, yOf, type Geo } from "./geometry";
+import { fyOf, geo, ROWS, T_END, TOKEN_ARRIVE, yFrac, yOf, type Geo } from "./geometry";
 
 const THEME = ["ink", "ink-2", "ink-3", "line", "line-strong", "surface", "raised", "fast", "graph", "decoy",
   "block", "throttle", "review", "logged", "exempt", "font", "mono"] as const;
@@ -195,6 +195,26 @@ export class Stage {
     g.globalAlpha = 1;
   }
 
+  /** Policy gate and the four outcome rows, level with the bands that cause them. */
+  private drawGate(G: Geo, fs: number): void {
+    const g = this.g;
+    const c = this.c;
+    this.line(G.xG, G.top - 8, G.xG, this.H * 0.97, c.ink, 4);
+    this.text("Policy gate", G.xG, 22, { size: fs + 4, weight: 700, color: c.ink, align: "center" });
+    this.text("OPA rules decide", G.xG, 22 + fs + 5, { size: fs - 1, align: "center" });
+    for (const r of ROWS) {
+      const y = fyOf(G, r.at);
+      const col = this.colorOf(r.key);
+      g.fillStyle = col;
+      g.globalAlpha = 0.13;
+      g.fillRect(G.xO, y - G.rowH / 2, G.xEnd - G.xO, G.rowH);
+      g.globalAlpha = 1;
+      g.fillRect(G.xO, y - G.rowH / 2, 5, G.rowH);
+      this.text(r.name, G.xO + 16, y - 2, { size: fs + 2, weight: 680, color: c.ink });
+      this.text(r.rule, G.xO + 16, y + fs + 1, { size: fs - 2 });
+    }
+  }
+
   // --- frame ---------------------------------------------------------------------------
 
   draw(now: number): void {
@@ -204,6 +224,7 @@ export class Stage {
     const fs = this.fontSize();
     this.drawFastLane(G, fs);
     this.drawRecent(G);
+    this.drawGate(G, fs);
     void now;
   }
 
