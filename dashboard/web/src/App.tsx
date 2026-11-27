@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Header } from "./components/Header";
+import { StatusBanner } from "./components/StatusBanner";
 import { Toast } from "./components/Toast";
 import { useKeyboard } from "./hooks/useKeyboard";
 import { HoneypotDrawer } from "./live/HoneypotDrawer";
@@ -24,6 +25,7 @@ export function App() {
         {screen === "live" && <Live />}
         {screen === "evidence" && <Evidence />}
       </main>
+      <StatusBanner />
       <HoneypotDrawer />
       <Toast />
     </div>

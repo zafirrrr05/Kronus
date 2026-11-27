@@ -189,7 +189,7 @@ Tick a box in the same commit that finishes the step.
 - [ ] P14.3 the same at 1920×1080
 - [ ] P14.4 reload mid-run restores everything
 - [x] P14.5 server stopped and restarted: clear message, no crash
-- [ ] P14.6 run_error surfaced with its hint
+- [x] P14.6 run_error surfaced with its hint
 - [ ] P14.7 keyboard focus order, labels, canvas aria-labels
 - [ ] P14.8 performance: no re-render per frame, stable memory over a full run
 - [ ] P14.9 small-text and contrast pass using screenshots
