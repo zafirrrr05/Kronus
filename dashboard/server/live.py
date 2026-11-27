@@ -99,7 +99,7 @@ def _summary(payload: dict) -> str:
 _BASELINES: dict[str, dict[str, np.ndarray]] = {}
 
 
-def _training_features(train: Path) -> dict[str, np.ndarray]:
+def training_features(train: Path) -> dict[str, np.ndarray]:
     """The fast-lane features of KDDTrain+, replayed exactly as the model was trained.
     Computed once per server process (it takes several seconds)."""
     key = str(train.resolve())
@@ -480,7 +480,7 @@ class LiveSession:
         any SSH session or HTTP command) is not blocked for the seconds it takes."""
         train = self.root / NSL_TRAIN
         if self.profile.info.id in NSL_PROFILES and train.is_file():
-            await asyncio.to_thread(_training_features, train)
+            await asyncio.to_thread(training_features, train)
 
     def advance_clock(self, seconds: float) -> None:
         """Moves the replay clock on after the stream ended, so block timers keep counting."""
@@ -503,7 +503,7 @@ class LiveSession:
         if reason is not None:
             return C.Drift(available=False, reason=reason, scores={},
                            threshold=PSI_DRIFT_THRESHOLD, breached=False, n_live=n_live)
-        baseline = _training_features(train)
+        baseline = training_features(train)
         live = {name: np.array([f[name] for f in self._live_features], dtype=float)
                 for name in FEATURE_NAMES}
         scores = {name: float(v) for name, v in per_feature_drift(baseline, live).items()}

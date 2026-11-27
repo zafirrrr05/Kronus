@@ -20,7 +20,7 @@ from dashboard.server import contract as C
 from dashboard.server.benchmark import LANES, BenchmarkRun
 from dashboard.server.datasets import DatasetError, LoadedDataset, load_dataset
 from dashboard.server.evidence import load_evidence
-from dashboard.server.live import NSL_TRAIN, _training_features
+from dashboard.server.live import NSL_TRAIN, training_features
 from dashboard.server.paths import REPO_ROOT, opa_binary
 from dashboard.server.preflight import run_preflight
 from dashboard.server.profiles import (
@@ -182,7 +182,7 @@ class AppState:
         train = self.root / NSL_TRAIN
         if train.is_file():
             try:
-                _training_features(train)
+                training_features(train)
             except Exception:
                 log.exception("Could not build the drift baseline from %s", train)
 

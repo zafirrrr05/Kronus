@@ -81,7 +81,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P6.11 control, report, verdicts
 - [x] P6.12 decoy, correction, honeypot, verify, tamper
 - [x] P6.13 evidence endpoint, static app, build notice, shutdown
-- [ ] P6.14 source honesty check and full backend run
+- [x] P6.14 source honesty check and full backend run
 - [ ] P6.15 Start the server and drive one benchmark and one live run with curl; note timings in NOTES.md
 - [ ] P6.gate
 
