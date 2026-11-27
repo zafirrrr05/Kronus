@@ -34,6 +34,7 @@ BENCH_FULL_SECONDS = 20.0     # at speed 1.0 everything is revealed in about thi
 SPEED_RANGE = {"live": (1.0, 200.0), "benchmark": (0.1, 20.0)}
 DEFAULT_SPEED = {"live": 20.0, "benchmark": 1.0}
 COMMAND_TIMEOUT = 60.0
+STOP_WAIT_SECONDS = 30.0
 
 
 class InvalidCommand(ValueError):
@@ -111,6 +112,7 @@ class Run:
     async def _main(self) -> None:
         self.lock = asyncio.Lock()
         self._started = asyncio.Event()
+        self._wake = asyncio.Event()
         try:
             await self._run()
         except Exception as exc:
@@ -192,7 +194,12 @@ class Run:
         time, so block timers keep counting down on screen."""
         last = self.loop.time()
         while not self._stop_requested:
-            await asyncio.sleep(IDLE_CLOCK_SECONDS)
+            try:
+                await asyncio.wait_for(self._wake.wait(), IDLE_CLOCK_SECONDS)
+            except TimeoutError:
+                pass
+            if self._stop_requested:
+                break
             now = self.loop.time()
             async with self.lock:
                 session.advance_clock(now - last)
@@ -336,16 +343,23 @@ class Run:
             low, high = SPEED_RANGE[self.mode]
             if value is None or not (low <= value <= high):
                 raise InvalidCommand(f"Speed must be between {low:g} and {high:g}.")
+        if action == "stop":
+            # Answer only once the run has really stopped (report cached, session closed).
+            self.submit(self._request_stop)
+            self.join(STOP_WAIT_SECONDS)
+            return self.state, self.speed
         return self.submit(lambda: self._control(action, value))
+
+    async def _request_stop(self) -> None:
+        self._stop_requested = True
+        self._wake.set()
 
     async def _control(self, action: str, value: float | None) -> tuple[str, float]:
         await asyncio.wait_for(self._started.wait(), START_WAIT_SECONDS)
         async with self.lock:
             if self.ended:
                 raise RunConflict(f"This run has {self.state}.")
-            if action == "stop":
-                self._stop_requested = True
-            elif action == "speed":
+            if action == "speed":
                 self.speed = float(value)
                 self.set_state(self.state)
             elif self.state == "idle":
@@ -402,6 +416,6 @@ class Run:
         if not self.ended and self._thread.is_alive():
             try:
                 self.control("stop")
-            except (RunConflict, TimeoutError):
-                pass
+            except (RunConflict, TimeoutError, RuntimeError):
+                log.exception("Run %s: stop did not complete cleanly", self.run_id)
         self.join(timeout)

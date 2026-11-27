@@ -284,4 +284,47 @@ def create_app(repo_root: Path | None = None, data_dir: Path | None = None) -> F
             return session.verdict_detail(verdict_id)
         return answer(lambda: run.call(detail))
 
+    @app.post("/api/runs/{run_id}/decoy")
+    def decoy(run_id: str, request: C.DecoyRequest) -> dict:
+        run = state.run(run_id)
+        answer(lambda: run.call(lambda session: session.decoy(request)))
+        return {"status": "recorded"}
+
+    @app.post("/api/runs/{run_id}/correction", response_model=C.CorrectionEvent)
+    def correction(run_id: str, request: C.CorrectionRequest) -> C.CorrectionEvent:
+        run = state.run(run_id)
+        return answer(lambda: run.call(lambda session: session.correct(request)))
+
+    @app.get("/api/runs/{run_id}/honeypot", response_model=C.HoneypotStatus)
+    def honeypot_status(run_id: str) -> C.HoneypotStatus:
+        run = state.run(run_id)
+
+        async def status(session):
+            return session.honey_status()
+        return answer(lambda: run.call(status))
+
+    @app.post("/api/runs/{run_id}/honeypot", response_model=C.HoneypotStatus)
+    def honeypot(run_id: str, request: C.HoneypotRequest) -> C.HoneypotStatus:
+        run = state.run(run_id)
+
+        async def switch(session):
+            if not request.enabled:
+                return await session.stop_honeypot()
+            try:
+                return await session.start_honeypot(request.port, request.expose_on_lan)
+            except OSError as exc:
+                raise InvalidCommand(f"Port {request.port} cannot be used: {exc.strerror or exc}."
+                                     " Pick another port.") from exc
+        return answer(lambda: run.call(switch))
+
+    @app.post("/api/runs/{run_id}/verify", response_model=C.VerifyResult)
+    def verify(run_id: str) -> C.VerifyResult:
+        run = state.run(run_id)
+        return answer(lambda: run.call(lambda session: session.verify()))
+
+    @app.post("/api/runs/{run_id}/tamper", response_model=C.TamperResult)
+    def tamper(run_id: str) -> C.TamperResult:
+        run = state.run(run_id)
+        return answer(lambda: run.call(lambda session: session.tamper()))
+
     return app
