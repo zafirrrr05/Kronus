@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { api, messageOf } from "../api/client";
 import type { Catalog, DatasetInfo, Health } from "../contract";
 import { CATEGORY_NAMES, HOST_NAMES, num } from "../lib/format";
@@ -57,6 +57,35 @@ export function Setup() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  const upload = useCallback(
+    async (file: File) => {
+      setBusy(`Reading ${file.name} on the server…`);
+      setError(null);
+      try {
+        const info = await api.upload(file, file.name);
+        const c = await api.catalog();
+        setCatalog(c);
+        select({ datasetId: info.id });
+      } catch (e) {
+        setError(messageOf(e));
+      } finally {
+        setBusy(null);
+        if (input.current) input.current.value = "";
+      }
+    },
+    [select],
+  );
+
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault();
+    setOver(false);
+    const file = event.dataTransfer.files[0];
+    if (file) void upload(file);
+  };
 
   const load = useCallback(async () => {
     try {
@@ -78,6 +107,36 @@ export function Setup() {
     <section className="screen on" id="setup">
       <section>
         <h2>1. Choose a capture</h2>
+        <div
+          className={`drop${over ? " over" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={onDrop}
+        >
+          <label>
+            <b>Drop a file here or choose one</b>
+            <span className="soft">NSL-KDD, CIC-IDS2017, UNSW-NB15, CSE-CIC-IDS2018, or a flow CSV</span>
+            <input
+              ref={input}
+              className="sr-only"
+              type="file"
+              accept=".csv,.txt"
+              data-testid="upload-input"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void upload(file);
+              }}
+            />
+          </label>
+          {busy && (
+            <p className="soft" role="status" style={{ marginTop: 8 }}>
+              {busy}
+            </p>
+          )}
+        </div>
         {error && (
           <p className="errortext" data-testid="setup-error" role="alert">
             {error}
