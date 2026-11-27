@@ -90,7 +90,7 @@ export function HoneypotDrawer() {
             value={port}
             disabled={enabled}
             onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))}
-            style={{ width: "7ch" }}
+            style={{ width: "10ch" }}
           />
         </label>
         <label className="soft">
