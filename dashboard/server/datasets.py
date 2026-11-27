@@ -61,12 +61,22 @@ def detect_format(path: Path) -> str:
     header = set(fields)
     if KRONUS_COLUMNS <= header:
         return "kronus_csv"
+    if "Inbound" in header or "SimillarHTTP" in header:
+        raise DatasetError(
+            "This looks like a CIC-DDoS2019 file. CIC-DDoS2019 is not supported for replay "
+            "because its flows cannot be turned back into the per-flow events the pipeline "
+            "reads. Its committed results are on the Evidence screen.")
     if CIC2017_COLUMNS <= header:
         return "cic_ids2017"
     if CIC2018_COLUMNS <= header:
         return "cicids2018"
     if UNSW_COLUMNS <= header:
         return "unsw_nb15"
+    if {"Flow Duration", "Label"} <= header and "Source IP" not in header:
+        raise DatasetError(
+            "This CIC flow file has no Source IP or Destination IP columns (it is a "
+            "MachineLearningCVE file). Use the TrafficLabelling CSVs of CIC-IDS2017, which "
+            "keep the addresses the graph lane needs.")
     raise DatasetError(_unrecognised(fields))
 
 
