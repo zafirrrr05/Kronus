@@ -181,7 +181,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P13.4 notes, source files, footnote
 - [x] P13.5 fit both sizes
 - [x] P13.6 Browser test
-- [ ] P13.gate
+- [x] P13.gate
 
 ## P14: Presentation quality
 - [ ] P14.1 projector theme across DOM and canvases
