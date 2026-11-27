@@ -103,8 +103,8 @@ Tick a box in the same commit that finishes the step.
 - [x] P8.1 `styles/tokens.css` copied verbatim; base styles in `app.css`; fonts load
 - [x] P8.2 Header: brand, nav, `?screen=` sync
 - [x] P8.3 Four empty screens with empty states
-- [ ] P8.4 Setup: catalog loading, dataset cards
-- [ ] P8.5 Setup: category bar, hosts note, warnings
+- [x] P8.4 Setup: catalog loading, dataset cards
+- [x] P8.5 Setup: category bar, hosts note, warnings
 - [ ] P8.6 Setup: upload and drag and drop with errors
 - [ ] P8.7 Setup: modes, order, profiles, defaults
 - [ ] P8.8 Setup: machine checks
