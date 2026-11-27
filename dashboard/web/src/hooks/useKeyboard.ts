@@ -18,7 +18,10 @@ export function useKeyboard(): void {
       if (event.code === "Space") {
         if (target?.tagName === "BUTTON") return;
         event.preventDefault();
-        if (state === "running") void sendControl({ action: "pause", value: null });
+        // A run that has just been created may not have reported its state yet; it is
+        // running, and the server holds the command until the run has started.
+        const justStarted = state === null && app.run.runId !== null;
+        if (state === "running" || justStarted) void sendControl({ action: "pause", value: null });
         else if (state === "paused") void sendControl({ action: "resume", value: null });
       } else if (event.key === "ArrowRight") {
         if (state === "paused") void sendControl({ action: "step", value: null });

@@ -78,3 +78,7 @@ rises by one per message of a run. `data` validates against `PAYLOADS[type]`.
 - P15 parity on this machine (KDDTest+, default models, from Set up): fast lane `match`,
   graph lane `match`; "Confusion matrix identical to the committed result" for both.
 - P15 screenshots, both modes, both sizes: no page errors, no document scroll.
+- P15 gate: the first full P15 gate failed once in the browser tests (output not kept);
+  the next gate and five full browser-suite runs passed. A real race was found that fits:
+  right after Start, before the run's first state message arrives, Space and Pause did
+  nothing. Both now send pause (the server holds the command until the run has started).

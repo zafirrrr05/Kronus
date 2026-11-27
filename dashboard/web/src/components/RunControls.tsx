@@ -28,7 +28,8 @@ export function RunControls() {
   const drawerOpen = useApp((s) => s.drawerOpen);
   const setDrawer = useApp((s) => s.setDrawer);
   const live = started?.mode === "live";
-  const canPause = runState === "running" || runState === "paused";
+  // A new run that has not reported its state yet is running: allow Pause straight away.
+  const canPause = runState === "running" || runState === "paused" || runState === null;
   const speeds = live ? LIVE_SPEEDS : BENCH_SPEEDS;
   const options = speeds.includes(speed) || !speed ? speeds : [...speeds, speed].sort((a, b) => a - b);
   return (
