@@ -17,7 +17,7 @@ export function ChapterStrip() {
           {chapters.map((c) => (
             <div key={c.index} className={`seg${chapter?.index === c.index ? " on" : ""}`} style={{ flex: 1 }}>
               <div className="bar">
-                <i style={{ width: chapter && c.index < chapter.index ? "100%" : chapter?.index === c.index ? "50%" : "0%" }} />
+                <i style={{ width: chapter && c.index < chapter.index ? "100%" : "0%" }} />
               </div>
               <span>{c.title}</span>
             </div>
