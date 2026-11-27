@@ -7,6 +7,8 @@ per-session proxy objects and never modified.
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import time
 from collections import Counter, deque
 from collections.abc import Callable
@@ -14,6 +16,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 
+import asyncssh
 import numpy as np
 
 from dashboard.server import contract as C
@@ -35,7 +38,7 @@ from libs.schemas import (
 from pipeline.kronus_system import KronusSystem
 from services.bouncer.features import FEATURE_NAMES
 from services.bouncer.train import build_feature_matrix
-from services.decoy.ssh_honeypot import DecoySession
+from services.decoy.ssh_honeypot import DecoySession, _DecoySSHServer, _handle_shell
 from services.drift_watcher.metrics import PSI_DRIFT_THRESHOLD, per_feature_drift
 from services.drift_watcher.retrainer import DriftWatcher
 from services.graph_builder.builder import WindowedGraphBuilder
@@ -47,6 +50,7 @@ from services.response_engine.opa_client import PolicyClient
 from services.telemetry_exporter.converters import flow_row_to_event
 from twin.nsl_kdd import load_nsl_kdd
 
+log = logging.getLogger("dashboard.live")
 Emit = Callable[[str, object], None]
 LOG_TAIL = 12
 LATENCY_WINDOW = 500   # p50/p95 are computed over the newest samples
@@ -188,6 +192,14 @@ class LiveSession:
         self._members: dict[str, tuple[str, str]] = {}   # event id -> (category, chapter id)
         self._wall_end: float | None = None      # set when the stream ends; freezes wall_ms
         self.finished = False
+        # Set by the run engine: real SSH sessions arrive on their own and must not interleave
+        # with a replay step, so they take the same lock as the step loop.
+        self.lock: asyncio.Lock | None = None
+        self._honeypot: asyncssh.SSHAcceptor | None = None
+        self._honey_host: str | None = None
+        self._honey_port: int | None = None
+        self._honey_sessions = 0
+        self._honey_tasks: set[asyncio.Task] = set()
         self.windows = 0
         self.windows_mixed = 0
         self.detective_tally = RunningTally()
@@ -529,3 +541,50 @@ class LiveSession:
             verdict_id=decision.verdict_id, confidence=1.0,
             decision=decision_info(decision, session.source_ip), latency_ms=took_ms))
         self.emit("tick", self.tick())
+
+    async def start_honeypot(self, port: int, expose_on_lan: bool) -> C.HoneypotStatus:
+        """Starts the repo's SSH decoy (real protocol, any password accepted). It listens on
+        127.0.0.1 unless the presenter asks to expose it on the local network."""
+        if self._honeypot is not None:
+            await self.stop_honeypot()
+        host = "0.0.0.0" if expose_on_lan else "127.0.0.1"
+        host_key = asyncssh.generate_private_key("ssh-ed25519")
+        self._honeypot = await asyncssh.create_server(
+            lambda: _DecoySSHServer(self._ssh_session_done), host=host, port=port,
+            server_host_keys=[host_key], process_factory=_handle_shell)
+        self._honey_host, self._honey_port = host, port
+        return self.honey_status()
+
+    def _ssh_session_done(self, session: DecoySession) -> None:
+        """Called by the decoy server, on this loop, when an SSH connection closes."""
+        self._honey_sessions += 1
+        task = asyncio.get_running_loop().create_task(self._record_ssh(session))
+        self._honey_tasks.add(task)
+        task.add_done_callback(self._honey_tasks.discard)
+
+    async def _record_ssh(self, session: DecoySession) -> None:
+        request = C.DecoyRequest(source_ip=session.source_ip,
+                                 credentials=list(session.credentials_tried),
+                                 commands=list(session.commands_typed))
+        try:
+            if self.lock is not None:
+                async with self.lock:
+                    await self.decoy(request, origin="ssh", session=session)
+            else:
+                await self.decoy(request, origin="ssh", session=session)
+        except Exception:
+            log.exception("Could not record the SSH honeypot session from %s",
+                          session.source_ip)
+
+    def honey_status(self) -> C.HoneypotStatus:
+        running = self._honeypot is not None
+        return C.HoneypotStatus(enabled=running, host=self._honey_host if running else None,
+                                port=self._honey_port if running else None,
+                                sessions=self._honey_sessions)
+
+    async def stop_honeypot(self) -> C.HoneypotStatus:
+        if self._honeypot is not None:
+            self._honeypot.close()
+            await self._honeypot.wait_closed()
+            self._honeypot = None
+        return self.honey_status()
