@@ -171,7 +171,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P12.7 real SSH server controls, command, errors, LAN warning
 - [x] P12.8 honeypot sessions on the stage
 - [x] P12.9 useKeyboard: Space, →, P, H, Escape with the focus rules
-- [ ] P12.10 Browser test
+- [x] P12.10 Browser test
 - [ ] P12.gate
 
 ## P13: Evidence screen
