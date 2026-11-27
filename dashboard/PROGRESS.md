@@ -184,7 +184,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P13.gate
 
 ## P14: Presentation quality
-- [ ] P14.1 projector theme across DOM and canvases
+- [x] P14.1 projector theme across DOM and canvases
 - [ ] P14.2 no document scroll at 1366×768: each screen, one commit per fix
 - [ ] P14.3 the same at 1920×1080
 - [ ] P14.4 reload mid-run restores everything
