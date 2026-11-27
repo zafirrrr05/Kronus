@@ -5,7 +5,7 @@ import type { Decoy, FlowMark, GraphWindow } from "../contract";
 import { outcomeOf } from "../lib/outcome";
 import { tokens } from "../lib/theme";
 import type { Outcome } from "../store/types";
-import { geo, T_END, TOKEN_ARRIVE, yOf, type Geo } from "./geometry";
+import { geo, T_END, TOKEN_ARRIVE, yFrac, yOf, type Geo } from "./geometry";
 
 const THEME = ["ink", "ink-2", "ink-3", "line", "line-strong", "surface", "raised", "fast", "graph", "decoy",
   "block", "throttle", "review", "logged", "exempt", "font", "mono"] as const;
@@ -13,6 +13,7 @@ type Theme = Record<(typeof THEME)[number], string>;
 
 export const MAX_PARTICLES = 400;
 const RECENT = 240;
+const BIN_COUNT = 28;
 
 interface Particle {
   born: number;
@@ -49,6 +50,7 @@ export class Stage {
   pending = 0;
   lastWindow: LastWindow | null = null;
   flashAt = -9;
+  private readonly bins = new Array<number>(BIN_COUNT).fill(0);
 
   constructor(canvas: HTMLCanvasElement) {
     const g = canvas.getContext("2d");
@@ -173,6 +175,26 @@ export class Stage {
     }
   }
 
+  /** Distribution of the newest scores, growing leftwards from the ruler. */
+  private drawRecent(G: Geo): void {
+    const g = this.g;
+    const bins = this.bins;
+    bins.fill(0);
+    for (const p of this.recent) bins[Math.min(BIN_COUNT - 1, Math.floor(yFrac(p) * BIN_COUNT))]! += 1;
+    let max = 1;
+    for (const n of bins) if (n > max) max = n;
+    const bh = (G.bottom - G.top) / BIN_COUNT;
+    g.fillStyle = this.c.fast;
+    g.globalAlpha = 0.28;
+    for (let k = 0; k < BIN_COUNT; k++) {
+      const n = bins[k]!;
+      if (!n) continue;
+      const w = Math.sqrt(n / max) * this.W * 0.07;
+      g.fillRect(G.xR - w, G.bottom - (k + 1) * bh + 1, w, bh - 2);
+    }
+    g.globalAlpha = 1;
+  }
+
   // --- frame ---------------------------------------------------------------------------
 
   draw(now: number): void {
@@ -181,6 +203,7 @@ export class Stage {
     const G = this.geo();
     const fs = this.fontSize();
     this.drawFastLane(G, fs);
+    this.drawRecent(G);
     void now;
   }
 
