@@ -23,12 +23,19 @@ from dashboard.server.metrics import RunningTally
 from dashboard.server.paths import REPO_ROOT
 from dashboard.server.profiles import LoadedProfile
 from dashboard.server.scenario import T0, build_stream
-from libs.constants import Label
+from libs.constants import AttributionMethod, Label, Tier
 from libs.event_bus import InMemoryEventBus
-from libs.schemas import DetectionVerdict, GraphSnapshot, PolicyDecision, TelemetryEvent
+from libs.schemas import (
+    DetectionVerdict,
+    GraphSnapshot,
+    PolicyDecision,
+    TelemetryEvent,
+    VerdictEvidence,
+)
 from pipeline.kronus_system import KronusSystem
 from services.bouncer.features import FEATURE_NAMES
 from services.bouncer.train import build_feature_matrix
+from services.decoy.ssh_honeypot import DecoySession
 from services.drift_watcher.metrics import PSI_DRIFT_THRESHOLD, per_feature_drift
 from services.drift_watcher.retrainer import DriftWatcher
 from services.graph_builder.builder import WindowedGraphBuilder
@@ -51,6 +58,8 @@ LATENCY_TARGETS_MS = {"ingest_to_block": 400.0, "decoy_to_block": 200.0}
 NSL_TRAIN = "data/real/KDDTrain+.txt"
 NSL_PROFILES = ("registry", "experiments/repo_data")
 RATE_SECONDS = 3.0     # events per second is measured over this much recent wall time
+DECOY_PORT = 22
+DECOY_SESSION = timedelta(seconds=1.2)   # length given to a simulated session
 SUMMARY_KEYS = ("tier", "label", "action", "verdict_was")
 
 
@@ -487,3 +496,36 @@ class LiveSession:
         self.emit("correction", event)
         self.emit("tick", self.tick())
         return event
+
+    async def decoy(self, request: C.DecoyRequest, origin: str = "simulated",
+                    session: DecoySession | None = None) -> None:
+        """Sends a honeypot session down the decoy path: no model, straight to the policy."""
+        if session is None:
+            session = DecoySession(source_ip=request.source_ip, dest_port=DECOY_PORT,
+                                   credentials_tried=list(request.credentials),
+                                   commands_typed=list(request.commands),
+                                   started_at=self.clock, ended_at=self.clock + DECOY_SESSION)
+        started = time.perf_counter()
+        outcome = await self.sys.handle_decoy_session(session, now=self.clock)
+        took_ms = (time.perf_counter() - started) * 1000
+        if not outcome.decisions:
+            raise RuntimeError("The policy returned no decision for the honeypot session.")
+        decision = outcome.decisions[0]
+        self._count_action(decision)
+        if _plain(decision.action) == "block":
+            self._latency["decoy_to_block"].append(took_ms)
+        # The pipeline does not hand back the decoy verdict, so rebuild what it holds: the
+        # decoy verdict is fixed by construction (services/decoy/pipeline.py), and the
+        # decision carries its id.
+        verdict = DetectionVerdict(
+            verdict_id=decision.verdict_id, window_id=f"decoy-{decision.verdict_id}",
+            tier=Tier.DECOY, label=Label.DECOY_INTERACTION, confidence=1.0,
+            evidence=VerdictEvidence(attribution_method=AttributionMethod.HONEYPOT_INTERACTION))
+        self._verdicts[decision.verdict_id] = VerdictRecord(
+            "decoy", verdict, session.source_ip, decision)
+        self.emit("decoy", C.Decoy(
+            origin=origin, source_ip=session.source_ip,
+            credentials=list(session.credentials_tried), commands=list(session.commands_typed),
+            verdict_id=decision.verdict_id, confidence=1.0,
+            decision=decision_info(decision, session.source_ip), latency_ms=took_ms))
+        self.emit("tick", self.tick())
