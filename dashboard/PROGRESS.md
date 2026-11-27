@@ -124,7 +124,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P9.gate
 
 ## P10: The stage
-- [ ] P10.1 `stage/geometry.ts`: timings, yFrac, rows, outcomeOf re-export
+- [x] P10.1 `stage/geometry.ts`: timings, yFrac, rows, outcomeOf re-export
 - [ ] P10.2 `stage/stage.ts`: class, resize, theme reading
 - [ ] P10.3 draw the fast lane ruler, bands and thresholds
 - [ ] P10.4 draw the recent-score histogram
