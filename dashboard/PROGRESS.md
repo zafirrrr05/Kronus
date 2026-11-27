@@ -140,7 +140,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P10.14 Header run controls: pause, step, speed, run state
 - [x] P10.15 Visual comparison with the mockup using `node scripts/shots.mjs`; fix differences
 - [x] P10.16 Browser test
-- [ ] P10.gate
+- [x] P10.gate
 
 ## P11: Live panels
 - [ ] P11.1 `graph/layout.ts`: components, with layout and topFanOut declared so the test imports
