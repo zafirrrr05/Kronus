@@ -3,9 +3,27 @@ probabilities and attention for the graph lane."""
 
 from __future__ import annotations
 
+import numpy as np
+import xgboost as xgb
 
-def bouncer_explain(model, features: dict[str, float]) -> dict:
-    raise NotImplementedError
+from services.bouncer.features import FEATURE_NAMES
+from services.bouncer.model import BouncerModel
+
+
+def _matrix(features: dict[str, float]) -> np.ndarray:
+    return np.array([[float(features[name]) for name in FEATURE_NAMES]])
+
+
+def bouncer_explain(model: BouncerModel, features: dict[str, float]) -> dict:
+    """The fast lane's calibrated flood probability for one feature vector, with the raw
+    booster margin and the calibration temperature that turns one into the other."""
+    x = _matrix(features)
+    dmatrix = xgb.DMatrix(x, feature_names=FEATURE_NAMES)
+    return {
+        "p_flood": float(model.predict_proba(x)[0]),
+        "margin": float(model._booster.predict(dmatrix, output_margin=True)[0]),
+        "temperature": float(model._scaler.temperature),
+    }
 
 
 def detective_explain(model, snapshot, verdict=None, k: int = 3) -> dict:
