@@ -148,7 +148,7 @@ export function Inspector() {
           <b>MITRE ATT&amp;CK {detail.attck_id}</b> <span className="soft">{TECHNIQUE_NAMES[detail.attck_id] ?? ""}</span>
         </div>
       )}
-      <p className="narrative">
+      <p className="inspnarr">
         {cleanNarrative(detail.narrative)} <span className="muted">(offline template, no LLM call)</span>
       </p>
     </aside>

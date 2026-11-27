@@ -6,6 +6,7 @@ const ORDER = ["ingest_to_block", "decoy_to_block", "policy_decide", "bouncer_in
 export function SpeedPanel() {
   const tick = useApp((s) => s.run.tick);
   const drift = useApp((s) => s.run.drift);
+  const runState = useApp((s) => s.run.runState);
   return (
     <section className="panel" aria-label="Speed">
       <div className="panelhead">
@@ -16,7 +17,7 @@ export function SpeedPanel() {
         <div className="speedlist">
           <div className="lat">
             <span>Flows per second now</span>
-            <b>{tick.events_per_s > 0 ? tick.events_per_s.toFixed(1) : "–"}</b>
+            <b>{runState === "running" && tick.events_per_s > 0 ? tick.events_per_s.toFixed(1) : runState === "paused" ? "paused" : "–"}</b>
           </div>
           {ORDER.map((name) => {
             const s = tick.latency.find((x) => x.name === name);
