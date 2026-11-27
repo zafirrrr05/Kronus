@@ -1,5 +1,9 @@
 import { useEffect } from "react";
 import { Header } from "./components/Header";
+import { Benchmark } from "./screens/Benchmark";
+import { Evidence } from "./screens/Evidence";
+import { Live } from "./screens/Live";
+import { Setup } from "./screens/Setup";
 import { restoreRun, useApp } from "./store/app";
 
 export function App() {
@@ -11,7 +15,10 @@ export function App() {
     <div className="app">
       <Header />
       <main style={{ display: "contents" }}>
-        <section className="screen on" id={screen} />
+        {screen === "setup" && <Setup />}
+        {screen === "bench" && <Benchmark />}
+        {screen === "live" && <Live />}
+        {screen === "evidence" && <Evidence />}
       </main>
     </div>
   );
