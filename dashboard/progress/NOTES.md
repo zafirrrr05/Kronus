@@ -66,3 +66,15 @@ rises by one per message of a run. `data` validates against `PAYLOADS[type]`.
 - Spec vs tokens: 05_DESIGN asks for 14 px minimum text at 1920 wide, but the frozen
   token `--t-1` is clamp(12px, 0.68vw, 14px), which is 13 px at 1920. Text uses the tokens
   (nothing below `--t-1`); the tokens are frozen, so the 13 px stays.
+- P15 rehearsal (DEMO.md walked literally by a browser script at 1366x768, this laptop):
+  every step works. Differences found and fixed: block rows were not clickable (now they
+  pin the verdict that created the block), the narrative was hidden at 1366 by the
+  design's small-screen rule (now kept), and the speed panel showed the last rate while
+  paused (now "paused"). At the honeypot step in the lull the decoy was blocked in 30 ms.
+- P15 offline: the browser tests and the rehearsal fail on any request leaving
+  127.0.0.1; none was made. Fonts are bundled from @fontsource. The only addresses in the
+  built JavaScript are the SVG namespace and React's error-message links, never fetched.
+  Not done by the agent: turning Wi-Fi off. Rehearse once with Wi-Fi off before the demo.
+- P15 parity on this machine (KDDTest+, default models, from Set up): fast lane `match`,
+  graph lane `match`; "Confusion matrix identical to the committed result" for both.
+- P15 screenshots, both modes, both sizes: no page errors, no document scroll.
