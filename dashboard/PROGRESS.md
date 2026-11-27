@@ -64,7 +64,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P5.15 decoy() simulated
 - [x] P5.16 real SSH honeypot start, status, stop
 - [x] P5.17 verify() and tamper() on a copy; close()
-- [ ] P5.18 run the full scenario test and fix what it finds
+- [x] P5.18 run the full scenario test and fix what it finds
 - [ ] P5.gate
 
 ## P6: Evidence, run engine and HTTP API
