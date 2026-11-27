@@ -186,7 +186,7 @@ Tick a box in the same commit that finishes the step.
 ## P14: Presentation quality
 - [x] P14.1 projector theme across DOM and canvases
 - [x] P14.2 no document scroll at 1366×768: each screen, one commit per fix
-- [ ] P14.3 the same at 1920×1080
+- [x] P14.3 the same at 1920×1080
 - [ ] P14.4 reload mid-run restores everything
 - [x] P14.5 server stopped and restarted: clear message, no crash
 - [x] P14.6 run_error surfaced with its hint
