@@ -24,6 +24,11 @@ class LoadedDataset:
 NSL_FIELDS = 43
 NSL_PROTOCOLS = {"tcp", "udp", "icmp"}
 KRONUS_COLUMNS = {"source_ip", "dest_ip", "dest_port", "protocol", "bytes", "duration_ms"}
+CIC2017_COLUMNS = {"Source IP", "Destination IP", "Flow Duration", "Label",
+                   "Total Length of Fwd Packets"}
+CIC2018_COLUMNS = {"Dst Port", "Protocol", "Timestamp", "Flow Duration", "TotLen Fwd Pkts",
+                   "TotLen Bwd Pkts", "Label"}
+UNSW_COLUMNS = {"attack_cat", "proto", "dur", "sbytes", "dbytes"}
 
 
 def _first_line(path: Path) -> str:
@@ -56,6 +61,12 @@ def detect_format(path: Path) -> str:
     header = set(fields)
     if KRONUS_COLUMNS <= header:
         return "kronus_csv"
+    if CIC2017_COLUMNS <= header:
+        return "cic_ids2017"
+    if CIC2018_COLUMNS <= header:
+        return "cicids2018"
+    if UNSW_COLUMNS <= header:
+        return "unsw_nb15"
     raise DatasetError(_unrecognised(fields))
 
 
