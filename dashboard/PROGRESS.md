@@ -48,7 +48,7 @@ Tick a box in the same commit that finishes the step.
 
 ## P5: Live defense engine
 - [x] P5.1 `scenario.py`: Step, constants, file order
-- [ ] P5.2 scenario chapters, clock gaps and fallback
+- [x] P5.2 scenario chapters, clock gaps and fallback
 - [ ] P5.3 `live.py`: construction, steps and totals
 - [ ] P5.4 start(): logbook with row capture
 - [ ] P5.5 start(): KronusSystem with OPA, offline explainer, drift watcher
