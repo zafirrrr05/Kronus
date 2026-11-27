@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
+
 from dashboard.server import contract as C
 from dashboard.server.datasets import DatasetError, LoadedDataset
 from dashboard.server.introspect import detective_explain
@@ -34,6 +36,7 @@ class BenchmarkRun:
         self.root = Path(root)
         # Rows without a label have no ground truth; the repo's evaluation never sees them.
         self.rows = [row for row in dataset.rows if row.category != "unlabelled"]
+        self._items: dict[str, list[C.BenchItem]] = {}
 
     def lanes(self) -> list[str]:
         """The lanes this dataset and profile can evaluate, in a fixed order."""
@@ -58,11 +61,14 @@ class BenchmarkRun:
         return "The graph lane needs both benign (normal) rows and port-scan (probe) rows."
 
     def items(self, lane: str) -> list[C.BenchItem]:
+        """The lane's items in reveal order: a permutation seeded by `seed`, computed once."""
         if lane not in self.lanes():
             raise ValueError(self.lane_problem(lane))
-        if lane == "bouncer":
-            return self._bouncer_items()
-        return self._detective_items()
+        if lane not in self._items:
+            scored = self._bouncer_items() if lane == "bouncer" else self._detective_items()
+            order = np.random.default_rng(self.seed).permutation(len(scored))
+            self._items[lane] = [scored[int(i)] for i in order]
+        return self._items[lane]
 
     def _bouncer_items(self) -> list[C.BenchItem]:
         """Every row, featurised by the repo's own replay; id = the row's position in X."""
