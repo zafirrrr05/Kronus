@@ -86,7 +86,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P6.gate
 
 ## P7: Front end foundations: types, state, connection
-- [ ] P7.1 `npm ci`; confirm the starter builds (typecheck reports the missing modules named by the activated tests until this phase is done: expected)
+- [x] P7.1 `npm ci`; confirm the starter builds (typecheck reports the missing modules named by the activated tests until this phase is done: expected)
 - [ ] P7.2 `lib/format.ts`: pct, clock, num, f3 and plain-word label maps
 - [ ] P7.3 `lib/outcome.ts`
 - [ ] P7.4 reducer: initial state, identity, sequence rules (the test file can now import)
