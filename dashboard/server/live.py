@@ -219,6 +219,7 @@ class LiveSession:
         self._honey_tasks: set[asyncio.Task] = set()
         self._decoy_verdicts: dict[str, DetectionVerdict] = {}
         self._honey_connections: set = set()
+        self._ingest_started: float | None = None
         self.windows = 0
         self.windows_mixed = 0
         self.detective_tally = RunningTally()
@@ -254,7 +255,13 @@ class LiveSession:
         def timed_decide(verdict, target_ip, now):
             started = time.perf_counter()
             decision = decide(verdict, target_ip=target_ip, now=now)
-            self._latency["policy_decide"].append((time.perf_counter() - started) * 1000)
+            done = time.perf_counter()
+            self._latency["policy_decide"].append((done - started) * 1000)
+            # Ingest to block: from the flow entering the pipeline until the fast lane's block
+            # decision returns. Graph-lane work later in the same call is not counted.
+            if (self._ingest_started is not None and _plain(verdict.tier) == "bouncer"
+                    and _plain(decision.action) == "block"):
+                self._latency["ingest_to_block"].append((done - self._ingest_started) * 1000)
             return decision
 
         # The response engine belongs to this session; only the shared models need proxies.
@@ -314,9 +321,11 @@ class LiveSession:
         if self._wall_start is None:
             self._wall_start = wall
         self._members[event.event_id] = (row.category, self.chapter.id if self.chapter else "")
-        started = time.perf_counter()
-        outcome = await self.sys.ingest_event(event, now=step.ts)
-        ingest_ms = (time.perf_counter() - started) * 1000
+        self._ingest_started = time.perf_counter()
+        try:
+            outcome = await self.sys.ingest_event(event, now=step.ts)
+        finally:
+            self._ingest_started = None
         self._event_walls.append(time.monotonic())
 
         verdict = outcome.bouncer_verdict
@@ -331,8 +340,6 @@ class LiveSession:
         p_flood = bouncer_explain(self.profile.bouncer, features)["p_flood"]
         truth = None if row.category == "unlabelled" else row.category == "dos"
         self.bouncer_tally.add(truth, p_flood >= 0.5)
-        if _plain(decision.action) == "block":
-            self._latency["ingest_to_block"].append(ingest_ms)
         self._flows.append(C.FlowMark(
             i=self.processed, src=event.source_ip, dst=event.dest_ip, port=event.dest_port,
             category=row.category, verdict_id=verdict.verdict_id, p_flood=p_flood,
