@@ -97,7 +97,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P7.9 `api/stream.ts`: connect, batch per frame, close on terminal states
 - [x] P7.10 stream reconnect and banner state, with a unit test using a fake EventSource
 - [x] P7.11 `store/app.ts`: screen, selection, run state, toast, drawer, theme, reload persistence
-- [ ] P7.gate
+- [x] P7.gate
 
 ## P8: Shell and Set up screen
 - [ ] P8.1 `styles/tokens.css` copied verbatim; base styles in `app.css`; fonts load
