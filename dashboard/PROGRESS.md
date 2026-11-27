@@ -54,7 +54,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P5.5 start(): KronusSystem with OPA, offline explainer, drift watcher
 - [x] P5.6 recording graph builder
 - [x] P5.7 per-session timing proxies and feature capture
-- [ ] P5.8 step_one(): chapter and bouncer path, FlowMark, action counts, bouncer tally
+- [x] P5.8 step_one(): chapter and bouncer path, FlowMark, action counts, bouncer tally
 - [ ] P5.9 window events: composition, truth, chapter, detective tally
 - [ ] P5.10 tick(): rates, breaker, blocks, latency, log tail
 - [ ] P5.11 finish() and advance_clock()

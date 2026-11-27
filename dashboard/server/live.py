@@ -10,15 +10,18 @@ from __future__ import annotations
 import time
 from collections import deque
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from dashboard.server import contract as C
 from dashboard.server.datasets import DatasetError, LoadedDataset
+from dashboard.server.introspect import bouncer_explain
+from dashboard.server.metrics import RunningTally
 from dashboard.server.paths import REPO_ROOT
 from dashboard.server.profiles import LoadedProfile
-from dashboard.server.scenario import build_stream
+from dashboard.server.scenario import T0, build_stream
 from libs.event_bus import InMemoryEventBus
-from libs.schemas import GraphSnapshot, TelemetryEvent
+from libs.schemas import DetectionVerdict, GraphSnapshot, PolicyDecision, TelemetryEvent
 from pipeline.kronus_system import KronusSystem
 from services.drift_watcher.retrainer import DriftWatcher
 from services.graph_builder.builder import WindowedGraphBuilder
@@ -26,6 +29,7 @@ from services.llm_explainer.explainer import LLMExplainer
 from services.logbook.sqlite_store import SQLiteLogbookStore
 from services.response_engine.engine import ResponseEngine
 from services.response_engine.opa_client import PolicyClient
+from services.telemetry_exporter.converters import flow_row_to_event
 
 Emit = Callable[[str, object], None]
 LOG_TAIL = 12
@@ -38,6 +42,27 @@ SUMMARY_KEYS = ("tier", "label", "action", "verdict_was")
 
 def _plain(value) -> str:
     return str(getattr(value, "value", value))
+
+
+def decision_info(decision: PolicyDecision, target_ip: str) -> C.DecisionInfo:
+    return C.DecisionInfo(
+        decision_id=decision.decision_id, verdict_id=decision.verdict_id, target_ip=target_ip,
+        action=_plain(decision.action), reason_codes=[_plain(r) for r in decision.reason_codes],
+        ttl_seconds=decision.ttl_seconds, policy_version=decision.policy_version)
+
+
+def _decision_for(decisions: list[PolicyDecision], verdict: DetectionVerdict):
+    return next((d for d in decisions if d.verdict_id == verdict.verdict_id), None)
+
+
+@dataclass
+class VerdictRecord:
+    """What the inspector needs to explain one verdict later, kept as the real objects."""
+    tier: str
+    verdict: DetectionVerdict
+    target_ip: str
+    decision: PolicyDecision | None
+    features: dict[str, float] | None = None
 
 
 def _summary(payload: dict) -> str:
@@ -115,6 +140,15 @@ class LiveSession:
             name: deque(maxlen=LATENCY_WINDOW) for name in LATENCY_NAMES}
         self._last_features: dict[str, float] | None = None
         self._live_features: deque[dict[str, float]] = deque(maxlen=DRIFT_WINDOW)
+        self._position = 0
+        self.clock = T0
+        self.chapter: C.Chapter | None = None
+        self.actions: dict[str, int] = {}
+        self.bouncer_tally = RunningTally()
+        self._flows: list[C.FlowMark] = []
+        self._verdicts: dict[str, VerdictRecord] = {}
+        self._wall_start: float | None = None
+        self._event_walls: deque[float] = deque()
 
     async def start(self) -> None:
         self.logbook = SQLiteLogbookStore(self.db_path)
@@ -174,3 +208,53 @@ class LiveSession:
         if self.logbook is not None:
             self.logbook.close()
             self.logbook = None
+
+    def _count_action(self, decision: PolicyDecision) -> None:
+        key = f"{_plain(decision.action)}:{_plain(decision.reason_codes[0])}"
+        self.actions[key] = self.actions.get(key, 0) + 1
+
+    async def step_one(self) -> str | None:
+        """Replays the next step. Returns "chapter", "event", or None at the end."""
+        if self._position >= len(self.steps):
+            return None
+        step = self.steps[self._position]
+        self._position += 1
+        if step.kind == "chapter":
+            self.chapter = step.chapter
+            self.emit("chapter", step.chapter)
+            return "chapter"
+        await self._replay(step)
+        return "event"
+
+    async def _replay(self, step) -> None:
+        row = step.row
+        event = flow_row_to_event(row, ts=step.ts)
+        self.clock = step.ts
+        wall = time.monotonic()
+        if self._wall_start is None:
+            self._wall_start = wall
+        started = time.perf_counter()
+        outcome = await self.sys.ingest_event(event, now=step.ts)
+        ingest_ms = (time.perf_counter() - started) * 1000
+        self._event_walls.append(time.monotonic())
+
+        verdict = outcome.bouncer_verdict
+        features = self._last_features
+        decision = _decision_for(outcome.decisions, verdict)
+        if decision is None:
+            raise RuntimeError(f"The policy returned no decision for flow {self.processed} "
+                               f"({event.source_ip}); see the server log.")
+        self._count_action(decision)
+        self._verdicts[verdict.verdict_id] = VerdictRecord(
+            "bouncer", verdict, event.source_ip, decision, dict(features))
+        p_flood = bouncer_explain(self.profile.bouncer, features)["p_flood"]
+        truth = None if row.category == "unlabelled" else row.category == "dos"
+        self.bouncer_tally.add(truth, p_flood >= 0.5)
+        if _plain(decision.action) == "block":
+            self._latency["ingest_to_block"].append(ingest_ms)
+        self._flows.append(C.FlowMark(
+            i=self.processed, src=event.source_ip, dst=event.dest_ip, port=event.dest_port,
+            category=row.category, verdict_id=verdict.verdict_id, p_flood=p_flood,
+            label=_plain(verdict.label), action=_plain(decision.action),
+            reason=_plain(decision.reason_codes[0])))
+        self.processed += 1
