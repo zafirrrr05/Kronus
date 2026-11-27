@@ -169,7 +169,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P12.5 HoneypotDrawer shell with open and close
 - [x] P12.6 simulated attacker and terminal
 - [x] P12.7 real SSH server controls, command, errors, LAN warning
-- [ ] P12.8 honeypot sessions on the stage
+- [x] P12.8 honeypot sessions on the stage
 - [ ] P12.9 useKeyboard: Space, →, P, H, Escape with the focus rules
 - [ ] P12.10 Browser test
 - [ ] P12.gate
