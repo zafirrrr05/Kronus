@@ -21,8 +21,50 @@ class LoadedDataset:
     rows: list
 
 
+NSL_FIELDS = 43
+NSL_PROTOCOLS = {"tcp", "udp", "icmp"}
+KRONUS_COLUMNS = {"source_ip", "dest_ip", "dest_port", "protocol", "bytes", "duration_ms"}
+
+
+def _first_line(path: Path) -> str:
+    """The first line of the file, decoded leniently (CIC files are often Windows-1252)."""
+    path = Path(path)
+    if not path.is_file():
+        raise DatasetError(f"File not found: {path.name}")
+    with open(path, "rb") as f:
+        raw = f.readline()
+    if not raw.strip():
+        raise DatasetError(f"{path.name} is empty: there is no header or data line to read.")
+    try:
+        return raw.decode("utf-8-sig").strip("\r\n")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1").strip("\r\n")
+
+
+def _columns(line: str) -> list[str]:
+    """Header names with surrounding spaces and quotes removed (CIC headers have both)."""
+    return [part.strip().strip('"').strip("'").strip() for part in line.split(",")]
+
+
 def detect_format(path: Path) -> str:
-    raise NotImplementedError
+    """Names the loader for this file from its first line, or raises DatasetError saying why
+    the file cannot be replayed."""
+    line = _first_line(path)
+    fields = _columns(line)
+    if len(fields) == NSL_FIELDS and fields[1].lower() in NSL_PROTOCOLS:
+        return "nsl_kdd"
+    header = set(fields)
+    if KRONUS_COLUMNS <= header:
+        return "kronus_csv"
+    raise DatasetError(_unrecognised(fields))
+
+
+def _unrecognised(fields: list[str]) -> str:
+    shown = ", ".join(fields[:6]) + (" ..." if len(fields) > 6 else "")
+    return ("Unrecognised file format. Supported: NSL-KDD (KDDTrain+/KDDTest+ .txt), "
+            "CIC-IDS2017 TrafficLabelling CSVs, CSE-CIC-IDS2018 CSVs, UNSW-NB15 CSVs, and a "
+            "CSV with the columns source_ip, dest_ip, dest_port, protocol, bytes, duration_ms "
+            f"and an optional label. First line seen: {shown}")
 
 
 def load_dataset(path: Path, dataset_id: str, name: str,
