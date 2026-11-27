@@ -113,7 +113,7 @@ Tick a box in the same commit that finishes the step.
 - [x] P8.gate
 
 ## P9: Benchmark screen
-- [ ] P9.1 `bench/hist.ts` ported with a typed theme
+- [x] P9.1 `bench/hist.ts` ported with a typed theme
 - [ ] P9.2 useCanvasSize hook (ResizeObserver, devicePixelRatio)
 - [ ] P9.3 LaneCard: title, revealed count, histogram
 - [ ] P9.4 confusion counts
