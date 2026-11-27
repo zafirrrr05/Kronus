@@ -163,6 +163,18 @@ KRONUS provides six completely independent ML experiment pipelines with separate
 
 ---
 
+## Dashboard
+
+A local web dashboard for demonstrating the system lives in [`dashboard/`](dashboard/README.md).
+Pick a dataset and watch the real pipeline test it: a benchmark replay with a parity check
+against `results/experiments/`, a live replay through `KronusSystem` (both models, honeypot,
+OPA policy, hash-chained logbook), and every committed experiment on one screen.
+
+```bash
+python -m dashboard.server --check
+python -m dashboard.server        # http://127.0.0.1:8800
+```
+
 ## Production readiness
 
 KRONUS is currently a laptop-scale, portfolio-scoped implementation rather than a production deployment. The core detection and response path runs as a single process, while the service boundaries are already separated under `services/` to support a future per-component deployment.

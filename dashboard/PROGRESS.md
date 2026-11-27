@@ -198,7 +198,7 @@ Tick a box in the same commit that finishes the step.
 
 ## P15: Rehearsal and release
 - [x] P15.1 `dashboard/README.md`: what it is, setup, run, tests, layout
-- [ ] P15.2 add a short Dashboard section to the root `README.md` linking to it
+- [x] P15.2 add a short Dashboard section to the root `README.md` linking to it
 - [x] P15.3 rehearse DEMO.md literally with the server; record each place reality differs in NOTES.md and fix the app
 - [ ] P15.4 offline check: turn Wi-Fi off (or ask the human to) and run both modes; confirm the browser tests report no external request
 - [ ] P15.5 benchmark mode from Set up shows parity on this machine; record the result in NOTES.md
